@@ -458,6 +458,10 @@ const requireAdmin = () => {
   };
 
   const handleSendReply = (postId) => {
+    if (!requireAdmin()) {
+    e.target.value = '';
+    return;
+  }
     const text = (replyDrafts[postId] || '').trim();
     if (!text) return;
     const name = currentUser ? userProfile.fullName : MANAGER_PROFILE.fullName;
