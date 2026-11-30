@@ -3,7 +3,7 @@ import {
   Search, Share2, Check, Database, Plus, Trash2, Edit3, Upload,
   User, LogOut, MapPin, ShieldCheck, MessageSquare,
   Home, FlaskConical, FolderOpen, X, Send, GraduationCap,
-  BookOpen, FileText, Presentation, LayoutGrid, Calendar, Image as ImageIcon
+  FileText, Presentation, LayoutGrid, Calendar, Image as ImageIcon
 } from 'lucide-react';
 import {
   onAuthStateChanged,
@@ -113,6 +113,54 @@ const INITIAL_FORUM = [
   }
 ];
 
+const INITIAL_MODULE_DOCS = [
+  {
+    id: 'mod-spec-1',
+    menu: 'Spesification Alat',
+    title: 'Spesifikasi Teknis DIRUI FUS-3000P & BCC-3900',
+    instrument: 'FUS-3000P / BCC-3900',
+    desc: 'Throughput 240 kimia + 120 sedimen/jam (FUS-3000P) dan 60 tes/jam 3-part differential (BCC-3900).',
+    fileName: 'SpecSheet_FUS3000P_BCC3900.pdf',
+    fileUrl: ''
+  },
+  {
+    id: 'mod-pres-1',
+    menu: 'Modul Presentasi',
+    title: 'Deck Presentasi Solusi Laboratorium DIRUI',
+    instrument: 'CS-600B / CS-1200 / BF-6900',
+    desc: 'Materi presentasi alur kerja, kapasitas pemeriksaan, dan keunggulan instrumen DIRUI.',
+    fileName: 'Deck_Solusi_Lab_DIRUI.pdf',
+    fileUrl: ''
+  },
+  {
+    id: 'mod-klinis-1',
+    menu: 'Artikel Klinis',
+    title: 'Evaluasi Sedimen Urin & Parameter Hematologi Rutin',
+    instrument: 'FUS-3000P / HC-300 / BCC-3900',
+    desc: 'Catatan klinis interpretasi hasil pemeriksaan dan pengendalian mutu harian di laboratorium.',
+    fileName: 'Artikel_Klinis_DIRUI.pdf',
+    fileUrl: ''
+  },
+  {
+    id: 'mod-master-1',
+    menu: 'Master Product',
+    title: 'Daftar Induk Produk & Seri Instrumen DIRUI',
+    instrument: 'Hematology | Chemistry | Urinalysis',
+    desc: 'Referensi utama tipe alat DIRUI (BCC-3900, BF-6900/7200, CS-600B/1200, DR-7000D, HC-300, FUS-3000P).',
+    fileName: 'Master_Product_DIRUI.pdf',
+    fileUrl: ''
+  },
+  {
+    id: 'mod-berita-1',
+    menu: 'Update Berita DIRUI',
+    title: 'Pembaruan Layanan Teknis & Dukungan Lapangan DIRUI',
+    instrument: 'Nasional',
+    desc: 'Informasi terbaru terkait dukungan aplikasi, pelatihan operator, dan ketersediaan referensi teknis.',
+    fileName: 'Update_Berita_DIRUI.pdf',
+    fileUrl: ''
+  }
+];
+
 function compressPhoto(file, maxSize = 480, quality = 0.78) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -170,7 +218,6 @@ export default function App() {
   const [forumFilter, setForumFilter] = useState('Semua');
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
-  const [homeInfoBanner, setHomeInfoBanner] = useState('');
 
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState('login');
@@ -213,54 +260,7 @@ export default function App() {
   const [replyDrafts, setReplyDrafts] = useState({});
 
   const [activeModuleMenu, setActiveModuleMenu] = useState(null);
-  const [moduleDocs, setModuleDocs] = useState([
-    {
-      id: 'mod-1',
-      menu: 'Klinik Mandiri & Error Code',
-      title: 'Cepat Atasi E-312 & Debubble FUS-3000P',
-      instrument: 'FUS-3000P',
-      desc: 'Cek Sheath Fluid, jalankan Debubble 2x, tunggu 3 menit, lalu Focus Calibration.',
-      fileName: 'SOP_Error_FUS-3000P.pdf',
-      fileUrl: ''
-    },
-    {
-      id: 'mod-2',
-      menu: 'Validasi & Catatan Klinis',
-      title: 'Panduan Verifikasi QC & Parameter Hematologi',
-      instrument: 'BCC-3900 / BF-6900',
-      desc: 'Langkah kontrol kualitas harian dan evaluasi hasil parameter darah.',
-      fileName: 'QC_Guide_Hematology.pdf',
-      fileUrl: ''
-    },
-    {
-      id: 'mod-3',
-      menu: 'Kit Proposal & Deck Produk',
-      title: 'Profil Solusi Instrumen DIRUI untuk RS & Lab',
-      instrument: 'CS-600B / FUS-3000P / BCC-3900',
-      desc: 'Ringkasan keunggulan operasional, throughput, dan efisiensi biaya tes.',
-      fileName: 'DIRUI_Solution_Deck.pdf',
-      fileUrl: ''
-    },
-    {
-      id: 'mod-4',
-      menu: 'Cek Kesiapan Pra-Instalasi',
-      title: 'Standar Ruangan, Daya, Air & Limbah Instrumen',
-      instrument: 'Semua Seri DIRUI',
-      desc: 'Acuan persiapan lokasi sebelum tim teknis melakukan instalasi & commissioning.',
-      fileName: 'PreInstall_Standard_DIRUI.pdf',
-      fileUrl: ''
-    },
-    {
-      id: 'mod-5',
-      menu: 'Tur Teknis & Kalibrasi Wilayah',
-      title: 'Agenda Kunjungan & Refreshment Operator Daerah',
-      instrument: 'Nasional',
-      desc: 'Jadwal pendampingan teknis dan kalibrasi berkala di wilayah mitra & RS.',
-      fileName: 'Jadwal_Tur_Teknis.pdf',
-      fileUrl: ''
-    }
-  ]);
-
+  const [moduleDocs, setModuleDocs] = useState(INITIAL_MODULE_DOCS);
   const [editingModuleId, setEditingModuleId] = useState(null);
   const [moduleForm, setModuleForm] = useState({
     title: '',
@@ -289,14 +289,6 @@ export default function App() {
       status: 'Terjadwal'
     }
   ]);
-
-  const [preInstallChecks, setPreInstallChecks] = useState({
-    power: false,
-    grounding: false,
-    waterDrain: false,
-    roomTemp: false,
-    reagentReady: false
-  });
 
   const ADMIN_EMAILS = ['aziz@dirui.com.cn'];
 
@@ -332,7 +324,16 @@ export default function App() {
         try {
           const snap = await getDoc(doc(db, 'users', user.uid));
           const merged = snap.exists()
-            ? { ...fallback, ...snap.data(), role: isOwner ? 'Service Manager' : (snap.data().role === 'Service Manager' ? 'Teknisi' : (snap.data().role || 'Teknisi')), photoUpdatedAt: snap.data().photoUpdatedAt || Date.now() }
+            ? {
+                ...fallback,
+                ...snap.data(),
+                role: isOwner
+                  ? 'Service Manager'
+                  : snap.data().role === 'Service Manager'
+                  ? 'Teknisi'
+                  : (snap.data().role || 'Teknisi'),
+                photoUpdatedAt: snap.data().photoUpdatedAt || Date.now()
+              }
             : fallback;
           setUserProfile(merged);
           setProfileDraft(merged);
@@ -626,29 +627,29 @@ export default function App() {
   const draftAvatar = getPhotoSrc(profileDraft.photoUrl, profileDraft.photoUpdatedAt);
 
   return (
-    <div className="min-h-screen bg-[#f4f6fa] text-slate-900 pb-24">
-      <header className="bg-gradient-to-b from-[#0b1f4b] via-[#132c63] to-[#193572] text-white rounded-b-[32px] shadow-md max-w-xl mx-auto px-4 pt-4 pb-6">
+    <div className="min-h-screen bg-gradient-to-b from-[#ffe4ea] via-[#ffd6e0] to-[#ffeef2] text-slate-900 pb-24">
+      <header className="bg-gradient-to-b from-[#9e0b24] via-[#c8102e] to-[#e11d48] text-white rounded-b-[32px] shadow-md max-w-xl mx-auto px-4 pt-4 pb-6">
         <div className="flex items-center justify-between gap-2 mb-4">
           <div className="flex items-center gap-2">
             <div className="bg-white rounded-xl px-2.5 py-1 flex items-center shadow-sm">
               <img src={logoSrc} alt="DIRUI" onError={() => setLogoSrc(DEFAULT_BRAND_SVG)} className="h-6 w-auto object-contain" />
             </div>
-            <span className="text-xs font-semibold text-blue-100">Ruang DIRUI</span>
+            <span className="text-xs font-semibold text-rose-100">Ruang DIRUI</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <button onClick={handleShare} className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center" title="Bagikan Link">
-              {copiedLink ? <Check className="w-4 h-4 text-emerald-300" /> : <Share2 className="w-4 h-4" />}
+            <button onClick={handleShare} className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center" title="Bagikan Link">
+              {copiedLink ? <Check className="w-4 h-4 text-emerald-200" /> : <Share2 className="w-4 h-4" />}
             </button>
             {currentUser ? (
-              <button onClick={() => signOut(auth)} className="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-bold flex items-center gap-1">
+              <button onClick={() => signOut(auth)} className="px-3 py-1.5 rounded-full bg-white/20 hover:bg-white/30 text-xs font-bold flex items-center gap-1">
                 <LogOut className="w-3.5 h-3.5" /> Keluar
               </button>
             ) : (
-              <button onClick={() => { setAuthMode('login'); setShowAuthModal(true); }} className="px-3.5 py-1.5 rounded-full bg-[#1e3f85] hover:bg-[#274ea1] border border-white/20 text-xs font-bold">
+              <button onClick={() => { setAuthMode('login'); setShowAuthModal(true); }} className="px-3.5 py-1.5 rounded-full bg-white text-[#c8102e] hover:bg-rose-50 text-xs font-extrabold shadow-sm">
                 Masuk / Daftar
               </button>
             )}
-            <button onClick={() => setActiveNav('profile')} className="w-8 h-8 rounded-full bg-white text-[#0b1f4b] font-extrabold text-xs flex items-center justify-center shadow overflow-hidden" title="Profil">
+            <button onClick={() => setActiveNav('profile')} className="w-8 h-8 rounded-full bg-white text-[#c8102e] font-extrabold text-xs flex items-center justify-center shadow overflow-hidden" title="Profil">
               {activeAvatar ? <img src={activeAvatar} alt="Profil" className="w-full h-full object-cover" /> : initials}
             </button>
           </div>
@@ -657,41 +658,34 @@ export default function App() {
         <div className="mb-3">
           <h1 className="text-[22px] font-extrabold tracking-tight">{authReady ? `Halo, ${userProfile.fullName}` : 'Memuat Ruang DIRUI...'}</h1>
           <div className="flex flex-wrap items-center gap-2 mt-1.5">
-            <span className="px-3 py-0.5 rounded-full bg-white/15 text-white text-xs font-bold">{userProfile.role}</span>
-            <span className="inline-flex items-center gap-1 text-xs text-blue-100"><MapPin className="w-3.5 h-3.5 text-rose-300" />{userProfile.city}</span>
+            <span className="px-3 py-0.5 rounded-full bg-white/20 text-white text-xs font-bold">{userProfile.role}</span>
+            <span className="inline-flex items-center gap-1 text-xs text-rose-100"><MapPin className="w-3.5 h-3.5 text-pink-200" />{userProfile.city}</span>
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-2 bg-[#0a1b3f]/75 border border-white/10 rounded-full px-3.5 py-2 mb-3.5 text-xs">
+        <div className="flex items-center justify-between gap-2 bg-[#7a071b]/70 border border-white/15 rounded-full px-3.5 py-2 mb-3.5 text-xs">
           <div className="flex items-center gap-1.5 truncate">
-            <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+            <ShieldCheck className="w-4 h-4 text-pink-200 shrink-0" />
             <span className="truncate">Service Manager: <strong>{MANAGER_PROFILE.fullName}</strong></span>
           </div>
-          <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-bold text-[11px] shrink-0">
+          <span className="px-2.5 py-0.5 rounded-full bg-white/20 border border-white/30 text-white font-bold text-[11px] shrink-0">
             {currentUser ? 'Cloud Sync Aktif' : 'Mode Publik'}
           </span>
         </div>
 
         <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Cari alat atau kode error, mis. FUS-3000P / E-312" className="w-full pl-10 pr-4 py-3 rounded-2xl bg-white text-slate-800 placeholder:text-slate-400 text-sm shadow-sm focus:outline-none" />
+          <Search className="w-4 h-4 text-rose-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Cari alat, spesifikasi, artikel, atau berita DIRUI..." className="w-full pl-10 pr-4 py-3 rounded-2xl bg-white text-slate-800 placeholder:text-slate-400 text-sm shadow-sm focus:outline-none" />
         </div>
       </header>
 
       <main className="max-w-xl mx-auto px-4 mt-4 space-y-4">
         {activeNav === 'home' && (
           <>
-            {homeInfoBanner && (
-              <div className="bg-blue-50 border border-blue-200 text-[#0e224d] rounded-2xl px-4 py-2.5 text-xs font-semibold flex items-center justify-between">
-                <span>{homeInfoBanner}</span>
-                <button onClick={() => setHomeInfoBanner('')}><X className="w-4 h-4" /></button>
-              </div>
-            )}
-
-            <section className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+            <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-2xl bg-blue-50 text-[#0e224d] flex items-center justify-center shrink-0">
+                  <div className="w-11 h-11 rounded-2xl bg-rose-100 text-[#c8102e] flex items-center justify-center shrink-0">
                     <GraduationCap className="w-5 h-5" />
                   </div>
                   <div>
@@ -702,7 +696,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowBookingForm((v) => !v)}
-                  className="px-3 py-2 rounded-xl bg-[#0e224d] text-white text-xs font-bold shrink-0"
+                  className="px-3 py-2 rounded-xl bg-[#c8102e] text-white text-xs font-bold shrink-0"
                 >
                   {showBookingForm ? 'Tutup' : 'Ajukan'}
                 </button>
@@ -731,7 +725,7 @@ export default function App() {
                     });
                     setShowBookingForm(false);
                   }}
-                  className="pt-2 border-t border-slate-100 space-y-2 text-xs"
+                  className="pt-2 border-t border-rose-100 space-y-2 text-xs"
                 >
                   <input
                     type="text"
@@ -739,7 +733,7 @@ export default function App() {
                     placeholder="Nama RS / Lab / Klinik / Partner"
                     value={bookingForm.facility}
                     onChange={(e) => setBookingForm({ ...bookingForm, facility: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border bg-slate-50"
+                    className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/50"
                   />
                   <div className="grid grid-cols-2 gap-2">
                     <input
@@ -747,20 +741,20 @@ export default function App() {
                       placeholder="Kota / Provinsi"
                       value={bookingForm.city}
                       onChange={(e) => setBookingForm({ ...bookingForm, city: e.target.value })}
-                      className="px-3 py-2 rounded-xl border bg-slate-50"
+                      className="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/50"
                     />
                     <input
                       type="date"
                       value={bookingForm.preferredDate}
                       onChange={(e) => setBookingForm({ ...bookingForm, preferredDate: e.target.value })}
-                      className="px-3 py-2 rounded-xl border bg-slate-50"
+                      className="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/50"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <select
                       value={bookingForm.instrument}
                       onChange={(e) => setBookingForm({ ...bookingForm, instrument: e.target.value })}
-                      className="px-3 py-2 rounded-xl border bg-white font-semibold"
+                      className="px-3 py-2 rounded-xl border border-rose-200 bg-white font-semibold"
                     >
                       <option value="FUS-3000P">FUS-3000P</option>
                       <option value="BCC-3900">BCC-3900</option>
@@ -772,7 +766,7 @@ export default function App() {
                     <select
                       value={bookingForm.serviceType}
                       onChange={(e) => setBookingForm({ ...bookingForm, serviceType: e.target.value })}
-                      className="px-3 py-2 rounded-xl border bg-white font-semibold"
+                      className="px-3 py-2 rounded-xl border border-rose-200 bg-white font-semibold"
                     >
                       <option value="Training Operator">Training Operator</option>
                       <option value="Kunjungan Aplikasi">Kunjungan Aplikasi</option>
@@ -787,12 +781,12 @@ export default function App() {
 
               <div className="space-y-1.5 text-xs">
                 {bookingList.slice(0, 3).map((bk) => (
-                  <div key={bk.id} className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-slate-50 border border-slate-200/70">
+                  <div key={bk.id} className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-rose-50/70 border border-rose-200/70">
                     <div className="min-w-0">
                       <p className="font-bold text-slate-800 truncate">{bk.facility} &bull; {bk.instrument}</p>
                       <p className="text-[11px] text-slate-500">{bk.serviceType} &bull; {bk.city} {bk.preferredDate ? `(${bk.preferredDate})` : ''}</p>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[#0e224d] text-[10px] font-extrabold shrink-0">
+                    <span className="px-2 py-0.5 rounded-full bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold shrink-0">
                       {bk.status}
                     </span>
                   </div>
@@ -802,26 +796,40 @@ export default function App() {
 
             <section className="space-y-2.5">
               <div className="flex items-center justify-between px-1">
-                <span className="text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">LAYANAN &amp; MODUL DIRUI</span>
+                <span className="text-[11px] font-extrabold tracking-wider text-[#9e0b24] uppercase">MENU UTAMA RUANG DIRUI</span>
                 <button onClick={() => { setActiveNav('admin'); setAdminSubTab('db_manual'); }} className="text-xs font-bold text-[#c8102e] hover:underline">+ Database Manual &amp; CMS</button>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 {[
-                  { label: 'Klinik Mandiri & Error Code', badge: moduleDocs.filter((m) => m.menu === 'Klinik Mandiri & Error Code').length, icon: BookOpen, action: () => setActiveModuleMenu('Klinik Mandiri & Error Code') },
-                  { label: 'Validasi & Catatan Klinis', badge: moduleDocs.filter((m) => m.menu === 'Validasi & Catatan Klinis').length, icon: FileText, action: () => setActiveModuleMenu('Validasi & Catatan Klinis') },
-                  { label: 'Kit Proposal & Deck Produk', badge: moduleDocs.filter((m) => m.menu === 'Kit Proposal & Deck Produk').length, icon: Presentation, action: () => setActiveModuleMenu('Kit Proposal & Deck Produk') },
-                  { label: 'Cek Kesiapan Pra-Instalasi', badge: moduleDocs.filter((m) => m.menu === 'Cek Kesiapan Pra-Instalasi').length, icon: LayoutGrid, action: () => setActiveModuleMenu('Cek Kesiapan Pra-Instalasi') },
-                  { label: 'Tur Teknis & Kalibrasi Wilayah', badge: moduleDocs.filter((m) => m.menu === 'Tur Teknis & Kalibrasi Wilayah').length, icon: Calendar, action: () => setActiveModuleMenu('Tur Teknis & Kalibrasi Wilayah') },
-                  { label: 'Katalog & Beban Tes Alat', badge: tools.length, icon: FlaskConical, action: () => setActiveNav('catalog') }
+                  { label: 'Spesification Alat', icon: FlaskConical },
+                  { label: 'Modul Presentasi', icon: Presentation },
+                  { label: 'Artikel Klinis', icon: FileText },
+                  { label: 'Master Product', icon: LayoutGrid },
+                  { label: 'Update Berita DIRUI', icon: Calendar }
                 ].map((tile) => {
                   const Icon = tile.icon;
+                  const count = tile.label === 'Master Product'
+                    ? moduleDocs.filter((m) => m.menu === tile.label).length + tools.length
+                    : moduleDocs.filter((m) => m.menu === tile.label).length;
+                  const isActive = activeModuleMenu === tile.label;
                   return (
-                    <button key={tile.label} onClick={tile.action} className="relative bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 flex items-center gap-3 text-left">
-                      <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-[#e61938] text-white text-[10px] font-extrabold flex items-center justify-center">{tile.badge}</span>
-                      <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#0e224d] flex items-center justify-center shrink-0">
+                    <button
+                      key={tile.label}
+                      type="button"
+                      onClick={() => setActiveModuleMenu(isActive ? null : tile.label)}
+                      className={`relative rounded-2xl p-3.5 shadow-sm border flex items-center gap-3 text-left transition ${
+                        isActive
+                          ? 'bg-[#fff0f4] border-[#c8102e]'
+                          : 'bg-white/95 border-rose-200/80 hover:bg-[#fff5f7]'
+                      }`}
+                    >
+                      <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-[#c8102e] text-white text-[10px] font-extrabold flex items-center justify-center">
+                        {count}
+                      </span>
+                      <div className="w-9 h-9 rounded-xl bg-rose-100 text-[#c8102e] flex items-center justify-center shrink-0">
                         <Icon className="w-5 h-5" />
                       </div>
-                      <span className="text-xs font-extrabold text-slate-800 leading-snug">{tile.label}</span>
+                      <span className="text-xs font-extrabold text-slate-900 leading-snug">{tile.label}</span>
                     </button>
                   );
                 })}
@@ -829,7 +837,7 @@ export default function App() {
             </section>
 
             {activeModuleMenu && (
-              <section className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3.5">
+              <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200 space-y-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <span className="text-[10px] font-extrabold uppercase text-[#c8102e]">MODUL RUANG DIRUI</span>
@@ -842,37 +850,28 @@ export default function App() {
                       setEditingModuleId(null);
                       setModuleForm({ title: '', instrument: '', desc: '', fileName: '', fileUrl: '' });
                     }}
-                    className="p-1.5 rounded-xl bg-slate-100 text-slate-600"
+                    className="p-1.5 rounded-xl bg-rose-50 text-[#c8102e]"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
 
-                {activeModuleMenu === 'Cek Kesiapan Pra-Instalasi' && (
-                  <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
-                    <div className="flex items-center justify-between font-bold text-[#0e224d]">
-                      <span>Checklist Kesiapan Lokasi Pelanggan</span>
-                      <span>
-                        {Object.values(preInstallChecks).filter(Boolean).length} / {Object.keys(preInstallChecks).length} Siap
-                      </span>
+                {activeModuleMenu === 'Master Product' && (
+                  <div className="p-3 rounded-2xl bg-rose-50/70 border border-rose-200/80 space-y-2 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-extrabold text-[#9e0b24]">Referensi Seri Katalog ({tools.length} Alat)</span>
+                      <button type="button" onClick={() => setActiveNav('catalog')} className="font-bold text-[#c8102e] underline">
+                        Buka Katalog
+                      </button>
                     </div>
-                    {[
-                      ['power', 'Daya listrik stabil & sesuai kebutuhan instrumen'],
-                      ['grounding', 'Jalur grounding / arde terpasang & terukur aman'],
-                      ['waterDrain', 'Akses air bersih & pembuangan limbah / drainase tersedia'],
-                      ['roomTemp', 'Suhu & kelembaban ruang lab terkontrol, jauh dari sinar matahari langsung'],
-                      ['reagentReady', 'Meja kerja kokoh & reagen / consumable utama siap']
-                    ].map(([key, label]) => (
-                      <label key={key} className="flex items-center gap-2 cursor-pointer text-slate-700">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(preInstallChecks[key])}
-                          onChange={(e) => setPreInstallChecks((prev) => ({ ...prev, [key]: e.target.checked }))}
-                          className="rounded"
-                        />
-                        <span>{label}</span>
-                      </label>
-                    ))}
+                    <div className="grid grid-cols-1 gap-1.5">
+                      {tools.map((t) => (
+                        <div key={t.id} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-xl border border-rose-100">
+                          <span className="font-bold text-slate-800 truncate">{t.name}</span>
+                          <span className="text-[10px] font-bold text-[#c8102e] shrink-0 ml-2">{t.throughput}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
 
@@ -887,10 +886,10 @@ export default function App() {
                           m.desc?.toLowerCase().includes(q))
                     )
                     .map((item) => (
-                      <div key={item.id} className="p-3 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-1.5">
+                      <div key={item.id} className="p-3 rounded-2xl border border-rose-100 bg-rose-50/40 space-y-1.5">
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <span className="inline-block px-2 py-0.5 rounded bg-blue-50 text-[#0e224d] text-[10px] font-extrabold mb-1">
+                            <span className="inline-block px-2 py-0.5 rounded bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold mb-1">
                               {item.instrument}
                             </span>
                             <h4 className="font-extrabold text-slate-900">{item.title}</h4>
@@ -910,7 +909,7 @@ export default function App() {
                                     fileUrl: item.fileUrl || ''
                                   });
                                 }}
-                                className="px-2 py-1 rounded-lg bg-white border border-slate-200 font-bold"
+                                className="px-2 py-1 rounded-lg bg-white border border-rose-200 font-bold"
                               >
                                 Edit
                               </button>
@@ -921,7 +920,7 @@ export default function App() {
                                   setModuleDocs((prev) => prev.filter((m) => m.id !== item.id));
                                   deleteDoc(doc(db, 'portal_modules', item.id)).catch(() => {});
                                 }}
-                                className="p-1.5 rounded-lg bg-rose-50 text-[#c8102e]"
+                                className="p-1.5 rounded-lg bg-rose-100 text-[#c8102e]"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -937,7 +936,7 @@ export default function App() {
                               download={item.fileName || `${item.title}.pdf`}
                               target="_blank"
                               rel="noreferrer"
-                              className="px-2.5 py-1 rounded-lg bg-[#0e224d] text-white font-bold text-[11px] shrink-0"
+                              className="px-2.5 py-1 rounded-lg bg-[#c8102e] text-white font-bold text-[11px] shrink-0"
                             >
                               Buka / Unduh
                             </a>
@@ -969,34 +968,34 @@ export default function App() {
                       setEditingModuleId(null);
                       setModuleForm({ title: '', instrument: '', desc: '', fileName: '', fileUrl: '' });
                     }}
-                    className="pt-3 border-t border-slate-200 space-y-2 text-xs"
+                    className="pt-3 border-t border-rose-200/80 space-y-2 text-xs"
                   >
-                    <p className="font-extrabold text-[#0e224d]">
+                    <p className="font-extrabold text-[#9e0b24]">
                       {editingModuleId ? `Edit Dokumen (${activeModuleMenu})` : `+ Upload / Tambah ke ${activeModuleMenu}`}
                     </p>
                     <input
                       type="text"
                       required
-                      placeholder="Judul Dokumen / Materi / Jadwal"
+                      placeholder="Judul Dokumen / Materi / Berita"
                       value={moduleForm.title}
                       onChange={(e) => setModuleForm({ ...moduleForm, title: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border bg-white"
+                      className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
                     />
                     <input
                       type="text"
-                      placeholder="Seri Alat / Wilayah (mis. FUS-3000P, BCC-3900, Sulawesi)"
+                      placeholder="Seri Alat / Kategori (mis. FUS-3000P, BCC-3900, Nasional)"
                       value={moduleForm.instrument}
                       onChange={(e) => setModuleForm({ ...moduleForm, instrument: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border bg-white"
+                      className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
                     />
                     <textarea
                       rows={2}
-                      placeholder="Ringkasan panduan / catatan / jadwal..."
+                      placeholder="Ringkasan spesifikasi / presentasi / artikel / berita..."
                       value={moduleForm.desc}
                       onChange={(e) => setModuleForm({ ...moduleForm, desc: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border bg-white"
+                      className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
                     />
-                    <label className="w-full px-3 py-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                    <label className="w-full px-3 py-2 rounded-xl border border-dashed border-rose-300 bg-rose-50/60 font-bold flex items-center justify-center gap-1.5 cursor-pointer">
                       <Upload className="w-4 h-4 text-[#c8102e]" />
                       <span className="truncate">{moduleForm.fileName || 'Pilih File (PDF / PPT / Gambar)'}</span>
                       <input
@@ -1033,7 +1032,7 @@ export default function App() {
                             setEditingModuleId(null);
                             setModuleForm({ title: '', instrument: '', desc: '', fileName: '', fileUrl: '' });
                           }}
-                          className="px-3 py-2.5 rounded-xl bg-slate-100 font-bold"
+                          className="px-3 py-2.5 rounded-xl bg-rose-50 text-[#9e0b24] font-bold"
                         >
                           Batal
                         </button>
@@ -1044,19 +1043,19 @@ export default function App() {
               </section>
             )}
 
-            <section className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+            <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-3">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#0e224d] uppercase">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#9e0b24] uppercase">
                   <Database className="w-4 h-4 text-[#c8102e]" />
                   <span>DATABASE KUSTOM MANUAL ({schemas.length} TABEL)</span>
                 </div>
-                <button onClick={() => { setActiveNav('admin'); setAdminSubTab('db_manual'); }} className="text-xs font-bold text-slate-700 underline">Buka Data</button>
+                <button onClick={() => { setActiveNav('admin'); setAdminSubTab('db_manual'); }} className="text-xs font-bold text-[#c8102e] underline">Buka Data</button>
               </div>
               <div className="flex flex-wrap gap-2">
                 {schemas.map((sc) => {
                   const cnt = records.filter((r) => r.schemaId === sc.id).length;
                   return (
-                    <button key={sc.id} onClick={() => { setSelectedSchemaId(sc.id); setActiveNav('admin'); setAdminSubTab('db_manual'); }} className="px-3.5 py-2 rounded-full border border-slate-200 bg-slate-50 text-xs font-bold text-slate-800">
+                    <button key={sc.id} onClick={() => { setSelectedSchemaId(sc.id); setActiveNav('admin'); setAdminSubTab('db_manual'); }} className="px-3.5 py-2 rounded-full border border-rose-200 bg-rose-50/70 text-xs font-bold text-slate-800">
                       {sc.tableName} ({cnt})
                     </button>
                   );
@@ -1064,12 +1063,12 @@ export default function App() {
               </div>
             </section>
 
-            <section className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-2">
-              <span className="inline-block text-[10px] font-extrabold uppercase text-[#c8102e]">KONSULTASI SERVICE MANAGER</span>
-              <h3 className="text-base font-extrabold text-slate-900">Kendala alat atau kasus di lab?</h3>
-              <p className="text-xs text-slate-500">Diskusikan langsung dengan tim &amp; Service Manager DIRUI</p>
+            <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-2">
+              <span className="inline-block text-[10px] font-extrabold uppercase text-[#c8102e]">FORUM TANYA</span>
+              <h3 className="text-base font-extrabold text-slate-900">Ada pertanyaan?</h3>
+              <p className="text-xs text-slate-500">Soal alat atau kasus lapangan DIRUI</p>
               <div className="flex items-center justify-between pt-1 text-xs">
-                <button onClick={() => setActiveNav('forum')} className="font-extrabold text-[#c8102e]">Buka Diskusi &rarr;</button>
+                <button onClick={() => setActiveNav('forum')} className="font-extrabold text-[#c8102e]">Tanya &rarr;</button>
                 <span className="text-slate-400">Service Manager: {MANAGER_PROFILE.fullName}</span>
               </div>
             </section>
@@ -1081,19 +1080,19 @@ export default function App() {
             <div className="flex items-center justify-between gap-2 pt-1">
               <div>
                 <h2 className="text-lg font-extrabold text-slate-900">Katalog Instrumen DIRUI</h2>
-                <p className="text-xs text-slate-500">{filteredTools.length} seri instrumen</p>
+                <p className="text-xs text-slate-600">{filteredTools.length} seri instrumen</p>
               </div>
-              <button onClick={openAddTool} className="bg-[#0e224d] text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1">
+              <button onClick={openAddTool} className="bg-[#c8102e] text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1">
                 <Plus className="w-3.5 h-3.5" /><span>Tambah Alat</span>
               </button>
             </div>
             {filteredTools.map((tool) => (
-              <div key={tool.id} className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+              <div key={tool.id} className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="px-2.5 py-0.5 rounded-md bg-blue-50 text-[#0e224d] text-[10px] font-extrabold uppercase">{tool.group}</span>
+                  <span className="px-2.5 py-0.5 rounded-md bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold uppercase">{tool.group}</span>
                   <div className="flex items-center gap-1.5">
-                    <button onClick={() => openEditTool(tool)} className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold inline-flex items-center gap-1"><Edit3 className="w-3 h-3" /> Edit</button>
-                    <button onClick={() => handleDeleteTool(tool.id)} className="p-1.5 rounded-lg bg-rose-50 text-[#c8102e]"><Trash2 className="w-3.5 h-3.5" /></button>
+                    <button onClick={() => openEditTool(tool)} className="px-2.5 py-1 rounded-lg bg-rose-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1"><Edit3 className="w-3 h-3" /> Edit</button>
+                    <button onClick={() => handleDeleteTool(tool.id)} className="p-1.5 rounded-lg bg-rose-100 text-[#c8102e]"><Trash2 className="w-3.5 h-3.5" /></button>
                   </div>
                 </div>
                 <div>
@@ -1101,13 +1100,13 @@ export default function App() {
                   <p className="text-xs text-slate-500 mt-0.5">{tool.subtitle}</p>
                 </div>
                 <div className="grid grid-cols-2 gap-2.5 text-xs">
-                  <div className="rounded-2xl bg-slate-50 p-2.5">
+                  <div className="rounded-2xl bg-rose-50/70 p-2.5">
                     <p className="text-[11px] text-slate-400 font-semibold">Throughput</p>
                     <p className="font-bold text-slate-800 mt-0.5 truncate">{tool.throughput || '-'}</p>
                   </div>
-                  <div className="rounded-2xl bg-slate-50 p-2.5">
+                  <div className="rounded-2xl bg-rose-50/70 p-2.5">
                     <p className="text-[11px] text-slate-400 font-semibold">Dokumen</p>
-                    <p className="font-bold text-[#0e224d] mt-0.5 truncate">{tool.docName || '-'}</p>
+                    <p className="font-bold text-[#9e0b24] mt-0.5 truncate">{tool.docName || '-'}</p>
                   </div>
                 </div>
               </div>
@@ -1120,7 +1119,7 @@ export default function App() {
             <div className="flex items-center justify-between gap-2 pt-1">
               <div>
                 <h2 className="text-lg font-extrabold text-slate-900">Forum Tanya &amp; Kasus Teknis</h2>
-                <p className="text-xs text-slate-500">Diskusi tim teknis &amp; partner</p>
+                <p className="text-xs text-slate-600">Diskusi tim teknis &amp; partner</p>
               </div>
               <button onClick={() => setShowAskModal(true)} className="bg-[#c8102e] text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1">
                 <Plus className="w-3.5 h-3.5" /><span>Tanya</span>
@@ -1128,15 +1127,15 @@ export default function App() {
             </div>
             <div className="flex items-center gap-2 overflow-x-auto pb-1">
               {['Semua', 'Urinalysis', 'Hematology', 'Clinical Chemistry'].map((cat) => (
-                <button key={cat} onClick={() => setForumFilter(cat)} className={`px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 ${forumFilter === cat ? 'bg-[#0e224d] text-white' : 'bg-white text-slate-700 border border-slate-200'}`}>
+                <button key={cat} onClick={() => setForumFilter(cat)} className={`px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 ${forumFilter === cat ? 'bg-[#c8102e] text-white' : 'bg-white/95 text-slate-700 border border-rose-200'}`}>
                   {cat}
                 </button>
               ))}
             </div>
             {filteredForum.map((fp) => (
-              <div key={fp.id} className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+              <div key={fp.id} className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="px-2.5 py-0.5 rounded-md bg-blue-50 text-[#0e224d] font-extrabold text-[11px]">{fp.instrument}</span>
+                  <span className="px-2.5 py-0.5 rounded-md bg-rose-100 text-[#9e0b24] font-extrabold text-[11px]">{fp.instrument}</span>
                   <span className="text-slate-400 text-[11px]">{fp.location}</span>
                 </div>
                 <div>
@@ -1145,17 +1144,17 @@ export default function App() {
                   <p className="text-[11px] text-slate-400 mt-1.5">{fp.authorLine}</p>
                 </div>
                 {fp.reply && (
-                  <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3 space-y-1">
+                  <div className="rounded-2xl bg-rose-50/70 border border-rose-200/80 p-3 space-y-1">
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs font-extrabold text-slate-900">{fp.managerName}</span>
-                      <span className="px-2 py-0.5 rounded bg-[#0e224d] text-white text-[10px] font-bold">{fp.managerRole}</span>
+                      <span className="px-2 py-0.5 rounded bg-[#c8102e] text-white text-[10px] font-bold">{fp.managerRole}</span>
                     </div>
                     <p className="text-xs text-slate-700">{fp.reply}</p>
                   </div>
                 )}
                 <div className="flex items-center gap-2">
-                  <input type="text" value={replyDrafts[fp.id] || ''} onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [fp.id]: e.target.value }))} placeholder={`Balas sebagai ${currentUser ? userProfile.fullName : MANAGER_PROFILE.fullName}...`} className="flex-1 px-3.5 py-2 rounded-full border border-slate-200 bg-slate-50 text-xs" />
-                  <button onClick={() => handleSendReply(fp.id)} className="w-9 h-9 rounded-full bg-[#0e224d] text-white flex items-center justify-center shrink-0"><Send className="w-4 h-4" /></button>
+                  <input type="text" value={replyDrafts[fp.id] || ''} onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [fp.id]: e.target.value }))} placeholder={`Balas sebagai ${currentUser ? userProfile.fullName : MANAGER_PROFILE.fullName}...`} className="flex-1 px-3.5 py-2 rounded-full border border-rose-200 bg-rose-50/50 text-xs" />
+                  <button onClick={() => handleSendReply(fp.id)} className="w-9 h-9 rounded-full bg-[#c8102e] text-white flex items-center justify-center shrink-0"><Send className="w-4 h-4" /></button>
                 </div>
               </div>
             ))}
@@ -1163,7 +1162,7 @@ export default function App() {
         )}
 
         {activeNav === 'admin' && !isAdmin && (
-          <section className="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 space-y-3 text-center">
+          <section className="bg-white/95 rounded-3xl p-5 shadow-sm border border-rose-200/80 space-y-3 text-center">
             <h2 className="text-base font-extrabold text-slate-900">Akses Khusus Administrator</h2>
             <p className="text-xs text-slate-500">
               Halaman Admin &amp; Database Manual hanya dapat diakses oleh <strong>Aziz Subarkah</strong> (Service Manager).
@@ -1174,7 +1173,7 @@ export default function App() {
                 setAuthMode('login');
                 setShowAuthModal(true);
               }}
-              className="px-4 py-2 rounded-xl bg-[#0e224d] text-white text-xs font-bold"
+              className="px-4 py-2 rounded-xl bg-[#c8102e] text-white text-xs font-bold"
             >
               Masuk Akun Admin
             </button>
@@ -1183,25 +1182,25 @@ export default function App() {
 
         {activeNav === 'admin' && isAdmin && (
           <>
-            <section className="bg-gradient-to-br from-[#0e224d] via-[#132d66] to-[#0b1b3d] text-white rounded-3xl p-4 shadow-md space-y-3.5">
+            <section className="bg-gradient-to-br from-[#9e0b24] via-[#c8102e] to-[#e11d48] text-white rounded-3xl p-4 shadow-md space-y-3.5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#e61938] text-[10px] font-extrabold uppercase mb-1.5">
+                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-white/20 text-[10px] font-extrabold uppercase mb-1.5">
                     SUPER ADMIN • SERVICE MANAGER
                   </span>
                   <h2 className="text-base font-extrabold">{userProfile.fullName} &ndash; Database &amp; CMS Studio</h2>
-                  <p className="text-xs text-blue-100/90 mt-0.5">Buat tabel manual, tambah/edit data, &amp; ganti logo DIRUI</p>
+                  <p className="text-xs text-rose-100 mt-0.5">Buat tabel manual, tambah/edit data, &amp; ganti logo DIRUI</p>
                 </div>
-                <Database className="w-5 h-5 text-amber-300 shrink-0" />
+                <Database className="w-5 h-5 text-pink-200 shrink-0" />
               </div>
-              <div className="bg-[#1b3670]/90 border border-white/15 rounded-2xl p-2.5 flex items-center justify-between gap-3">
+              <div className="bg-[#7a071b]/65 border border-white/15 rounded-2xl p-2.5 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="bg-white rounded-xl px-2.5 py-1.5 shrink-0">
                     <img src={logoSrc} alt="DIRUI Brand" onError={() => setLogoSrc(DEFAULT_BRAND_SVG)} className="h-6 w-auto object-contain" />
                   </div>
-                  <span className="text-xs font-semibold text-blue-100 truncate">Logo Brand Aktif</span>
+                  <span className="text-xs font-semibold text-rose-100 truncate">Logo Brand Aktif</span>
                 </div>
-                <label className="cursor-pointer bg-white text-[#0e224d] font-bold text-xs px-3 py-1.5 rounded-xl flex items-center gap-1.5 shrink-0">
+                <label className="cursor-pointer bg-white text-[#c8102e] font-bold text-xs px-3 py-1.5 rounded-xl flex items-center gap-1.5 shrink-0">
                   <Upload className="w-3.5 h-3.5" /><span>Ganti Logo</span>
                   <input type="file" accept="image/*" onChange={handleUploadLogo} className="hidden" />
                 </label>
@@ -1219,7 +1218,7 @@ export default function App() {
                 const Icon = tab.icon;
                 const active = adminSubTab === tab.id;
                 return (
-                  <button key={tab.id} onClick={() => setAdminSubTab(tab.id)} className={`px-3.5 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 shrink-0 ${active ? 'bg-[#c8102e] text-white' : 'bg-white text-slate-700 border border-slate-200'}`}>
+                  <button key={tab.id} onClick={() => setAdminSubTab(tab.id)} className={`px-3.5 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 shrink-0 ${active ? 'bg-[#c8102e] text-white' : 'bg-white/95 text-slate-700 border border-rose-200'}`}>
                     <Icon className="w-3.5 h-3.5" /><span>{tab.label}</span>
                   </button>
                 );
@@ -1228,19 +1227,19 @@ export default function App() {
 
             {adminSubTab === 'db_manual' && (
               <div className="space-y-4">
-                <section className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+                <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <h3 className="text-sm font-extrabold text-slate-900">Manual Database &amp; Schema Builder</h3>
                       <p className="text-xs text-slate-500 mt-0.5">Buat tabel baru, tambah kolom, &amp; kelola data</p>
                     </div>
-                    <button onClick={() => setShowCreateTable((v) => !v)} className="bg-[#0e224d] text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1 shrink-0">
+                    <button onClick={() => setShowCreateTable((v) => !v)} className="bg-[#c8102e] text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1 shrink-0">
                       <Plus className="w-3.5 h-3.5" /><span>Buat Tabel Baru</span>
                     </button>
                   </div>
 
                   {showCreateTable && (
-                    <form onSubmit={handleCreateNewTable} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+                    <form onSubmit={handleCreateNewTable} className="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-2.5 text-xs">
                       <input type="text" required placeholder="Nama Tabel" value={newTableTitle} onChange={(e) => setNewTableTitle(e.target.value)} className="w-full px-3 py-2 rounded-xl border bg-white" />
                       <input type="text" placeholder="Nama Collection" value={newTableCollection} onChange={(e) => setNewTableCollection(e.target.value)} className="w-full px-3 py-2 rounded-xl border bg-white" />
                       <input type="text" required placeholder="Kolom pisahkan koma" value={newTableColsRaw} onChange={(e) => setNewTableColsRaw(e.target.value)} className="w-full px-3 py-2 rounded-xl border bg-white" />
@@ -1253,7 +1252,7 @@ export default function App() {
                       const sel = activeSchema?.id === sc.id;
                       const cnt = records.filter((r) => r.schemaId === sc.id).length;
                       return (
-                        <button key={sc.id} onClick={() => setSelectedSchemaId(sc.id)} className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 border ${sel ? 'bg-white text-slate-900 border-slate-900' : 'bg-white text-slate-600 border-slate-200'}`}>
+                        <button key={sc.id} onClick={() => setSelectedSchemaId(sc.id)} className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 border ${sel ? 'bg-white text-[#9e0b24] border-[#c8102e]' : 'bg-white text-slate-600 border-rose-200'}`}>
                           {sc.tableName} ({cnt})
                         </button>
                       );
@@ -1262,7 +1261,7 @@ export default function App() {
                 </section>
 
                 {activeSchema && (
-                  <section className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-4">
+                  <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-4">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="text-[11px] font-mono text-slate-400">collection: {activeSchema.collectionName}</p>
@@ -1271,12 +1270,12 @@ export default function App() {
                       <div className="flex items-center gap-1.5">
                         <button onClick={openAddRecord} className="bg-[#c8102e] text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1"><Plus className="w-3.5 h-3.5" /><span>+ Data</span></button>
                         {schemas.length > 1 && (
-                          <button onClick={() => handleDeleteSchema(activeSchema.id)} className="p-2 rounded-xl border border-slate-200 text-slate-500"><Trash2 className="w-4 h-4" /></button>
+                          <button onClick={() => handleDeleteSchema(activeSchema.id)} className="p-2 rounded-xl border border-rose-200 text-slate-500"><Trash2 className="w-4 h-4" /></button>
                         )}
                       </div>
                     </div>
 
-                    <form onSubmit={handleAddColumn} className="rounded-2xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+                    <form onSubmit={handleAddColumn} className="rounded-2xl border border-rose-200 bg-rose-50/60 p-3 space-y-2">
                       <div className="grid grid-cols-5 gap-2">
                         <input
                           type="text"
@@ -1295,19 +1294,19 @@ export default function App() {
                           <option value="Tanggal">Tanggal</option>
                         </select>
                       </div>
-                      <button type="submit" className="w-full py-2 rounded-xl bg-[#0e224d] text-white text-xs font-bold">
+                      <button type="submit" className="w-full py-2 rounded-xl bg-[#c8102e] text-white text-xs font-bold">
                         Simpan Kolom Baru
                       </button>
                     </form>
 
                     <div className="space-y-2.5">
                       {filteredRecords.map((rec) => (
-                        <div key={rec.id} className="rounded-2xl border border-slate-200 p-3.5 bg-white space-y-2">
+                        <div key={rec.id} className="rounded-2xl border border-rose-200 p-3.5 bg-white space-y-2">
                           <div className="flex items-center justify-between">
                             <span className="text-[11px] font-mono text-slate-400">ID: {rec.recordCode || rec.id}</span>
                             <div className="flex items-center gap-1.5">
-                              <button onClick={() => openEditRecord(rec)} className="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-bold">Edit</button>
-                              <button onClick={() => handleDeleteRecord(rec.id)} className="p-1.5 rounded-lg bg-rose-50 text-[#c8102e]"><Trash2 className="w-3.5 h-3.5" /></button>
+                              <button onClick={() => openEditRecord(rec)} className="px-2.5 py-1 rounded-lg bg-rose-50 text-xs font-bold">Edit</button>
+                              <button onClick={() => handleDeleteRecord(rec.id)} className="p-1.5 rounded-lg bg-rose-100 text-[#c8102e]"><Trash2 className="w-3.5 h-3.5" /></button>
                             </div>
                           </div>
                           <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
@@ -1324,22 +1323,22 @@ export default function App() {
             )}
 
             {adminSubTab === 'katalog_cms' && (
-              <section className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200 space-y-2.5 text-xs">
+              <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200 space-y-2.5 text-xs">
                 <h3 className="text-sm font-extrabold">Kelola Katalog Alat ({tools.length})</h3>
                 {tools.map((t) => (
-                  <div key={t.id} className="p-3 rounded-2xl border border-slate-200 flex items-center justify-between">
+                  <div key={t.id} className="p-3 rounded-2xl border border-rose-200 flex items-center justify-between">
                     <div><p className="font-bold">{t.name}</p><p className="text-slate-500">{t.throughput}</p></div>
-                    <button onClick={() => openEditTool(t)} className="px-2.5 py-1 rounded-lg bg-slate-100 font-bold">Edit</button>
+                    <button onClick={() => openEditTool(t)} className="px-2.5 py-1 rounded-lg bg-rose-50 font-bold">Edit</button>
                   </div>
                 ))}
               </section>
             )}
 
             {adminSubTab === 'users_cms' && (
-              <section className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200 space-y-2.5 text-xs">
+              <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200 space-y-2.5 text-xs">
                 <h3 className="text-sm font-extrabold">Daftar Pengguna</h3>
                 {usersList.map((u) => (
-                  <div key={u.id} className="p-3 rounded-2xl border border-slate-200">
+                  <div key={u.id} className="p-3 rounded-2xl border border-rose-200">
                     <p className="font-extrabold">{u.fullName}</p>
                     <p className="text-slate-600">{u.role} &bull; {u.company}</p>
                     <p className="text-slate-500">Asal: <strong>{u.city}</strong></p>
@@ -1349,10 +1348,10 @@ export default function App() {
             )}
 
             {adminSubTab === 'training_cms' && (
-              <section className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200 space-y-2 text-xs">
+              <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200 space-y-2 text-xs">
                 <h3 className="text-sm font-extrabold">Permintaan Jadwal &amp; Training ({bookingList.length})</h3>
                 {bookingList.map((bk) => (
-                  <div key={bk.id} className="p-3 rounded-2xl border border-slate-200 flex items-center justify-between gap-2">
+                  <div key={bk.id} className="p-3 rounded-2xl border border-rose-200 flex items-center justify-between gap-2">
                     <div>
                       <p className="font-bold text-slate-900">{bk.facility} &bull; {bk.instrument}</p>
                       <p className="text-slate-500">{bk.serviceType} &bull; {bk.city} {bk.preferredDate ? `(${bk.preferredDate})` : ''}</p>
@@ -1364,7 +1363,7 @@ export default function App() {
                         setBookingList((prev) => prev.map((x) => (x.id === bk.id ? { ...x, status: nextStatus } : x)));
                         updateDoc(doc(db, 'portal_bookings', bk.id), { status: nextStatus }).catch(() => {});
                       }}
-                      className="px-2.5 py-1 rounded-lg bg-blue-50 text-[#0e224d] font-bold shrink-0"
+                      className="px-2.5 py-1 rounded-lg bg-rose-100 text-[#9e0b24] font-bold shrink-0"
                     >
                       {bk.status}
                     </button>
@@ -1374,7 +1373,7 @@ export default function App() {
             )}
 
             {adminSubTab === 'berita_cms' && (
-              <section className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200 text-xs">
+              <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200 text-xs">
                 <h3 className="text-sm font-extrabold mb-1">Berita &amp; SOP Teknis</h3>
                 <p className="text-slate-600">SOP instalasi, kalibrasi, dan troubleshooting DIRUI IVD ({trainings.length + moduleDocs.length} materi aktif).</p>
               </section>
@@ -1383,10 +1382,10 @@ export default function App() {
         )}
 
         {activeNav === 'profile' && (
-          <section className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-4">
+          <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-3">
-                <div className="w-14 h-14 rounded-2xl bg-slate-100 text-[#0e224d] font-extrabold text-lg flex items-center justify-center overflow-hidden border border-slate-200">
+                <div className="w-14 h-14 rounded-2xl bg-rose-100 text-[#c8102e] font-extrabold text-lg flex items-center justify-center overflow-hidden border border-rose-200">
                   {draftAvatar ? <img src={draftAvatar} alt="Foto Profil" className="w-full h-full object-cover" /> : initials}
                 </div>
                 <div>
@@ -1395,7 +1394,7 @@ export default function App() {
                   <p className="text-xs text-slate-400">{profileDraft.city}</p>
                 </div>
               </div>
-              <button type="button" onClick={() => { setAuthMode('register'); setShowAuthModal(true); }} className="px-3 py-1.5 rounded-full bg-rose-50 text-[#c8102e] text-xs font-extrabold">+ Akun Baru</button>
+              <button type="button" onClick={() => { setAuthMode('register'); setShowAuthModal(true); }} className="px-3 py-1.5 rounded-full bg-rose-100 text-[#c8102e] text-xs font-extrabold">+ Akun Baru</button>
             </div>
             {profileSavedMsg && <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-bold">{profileSavedMsg}</div>}
             <form onSubmit={handleSaveProfile} className="space-y-3 text-xs">
@@ -1415,13 +1414,13 @@ export default function App() {
               </div>
               <div className="grid grid-cols-2 gap-2.5 items-center">
                 <input type="text" placeholder="No. HP / WhatsApp" value={profileDraft.phone} onChange={(e) => setProfileDraft({ ...profileDraft, phone: e.target.value })} className="px-3 py-2 rounded-xl border" />
-                <label className="px-3 py-2 rounded-xl border font-bold flex items-center justify-center gap-1.5 cursor-pointer bg-slate-50">
-                  <ImageIcon className="w-4 h-4" /><span>Upload Foto</span>
+                <label className="px-3 py-2 rounded-xl border font-bold flex items-center justify-center gap-1.5 cursor-pointer bg-rose-50/60">
+                  <ImageIcon className="w-4 h-4 text-[#c8102e]" /><span>Upload Foto</span>
                   <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
                 </label>
               </div>
               <textarea rows={3} placeholder="Bio / Wilayah Kerja" value={profileDraft.bio} onChange={(e) => setProfileDraft({ ...profileDraft, bio: e.target.value })} className="w-full px-3 py-2 rounded-xl border" />
-              <button type="submit" disabled={savingProfile} className="w-full py-3 rounded-xl bg-[#0e224d] text-white font-bold">{savingProfile ? 'Menyimpan...' : 'Simpan Perubahan Profil'}</button>
+              <button type="submit" disabled={savingProfile} className="w-full py-3 rounded-xl bg-[#c8102e] text-white font-bold">{savingProfile ? 'Menyimpan...' : 'Simpan Perubahan Profil'}</button>
             </form>
           </section>
         )}
@@ -1464,7 +1463,7 @@ export default function App() {
               <input type="text" placeholder="Subjudul" value={toolForm.subtitle} onChange={(e) => setToolForm({ ...toolForm, subtitle: e.target.value })} className="w-full px-3 py-2 rounded-xl border" />
               <input type="text" required placeholder="Throughput" value={toolForm.throughput} onChange={(e) => setToolForm({ ...toolForm, throughput: e.target.value })} className="w-full px-3 py-2 rounded-xl border" />
               <input type="text" placeholder="Nama Dokumen" value={toolForm.docName} onChange={(e) => setToolForm({ ...toolForm, docName: e.target.value })} className="w-full px-3 py-2 rounded-xl border" />
-              <button type="submit" className="w-full py-2.5 rounded-xl bg-[#0e224d] text-white font-bold">Simpan Instrumen</button>
+              <button type="submit" className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">Simpan Instrumen</button>
             </form>
           </div>
         </div>
@@ -1501,9 +1500,9 @@ export default function App() {
               <h4 className="font-extrabold text-sm">{authMode === 'login' ? 'Masuk Akun Ruang DIRUI' : 'Daftar User Baru'}</h4>
               <button onClick={() => setShowAuthModal(false)}><X className="w-5 h-5 text-slate-400" /></button>
             </div>
-            <div className="grid grid-cols-2 bg-slate-100 p-1 rounded-xl text-xs font-bold">
-              <button type="button" onClick={() => setAuthMode('login')} className={`py-1.5 rounded-lg ${authMode === 'login' ? 'bg-white text-[#0e224d]' : 'text-slate-500'}`}>Masuk</button>
-              <button type="button" onClick={() => setAuthMode('register')} className={`py-1.5 rounded-lg ${authMode === 'register' ? 'bg-white text-[#0e224d]' : 'text-slate-500'}`}>Daftar</button>
+            <div className="grid grid-cols-2 bg-rose-50 p-1 rounded-xl text-xs font-bold">
+              <button type="button" onClick={() => setAuthMode('login')} className={`py-1.5 rounded-lg ${authMode === 'login' ? 'bg-white text-[#c8102e]' : 'text-slate-500'}`}>Masuk</button>
+              <button type="button" onClick={() => setAuthMode('register')} className={`py-1.5 rounded-lg ${authMode === 'register' ? 'bg-white text-[#c8102e]' : 'text-slate-500'}`}>Daftar</button>
             </div>
             {authMsg && <p className="text-xs text-red-600 bg-red-50 p-2 rounded-xl">{authMsg}</p>}
             <form onSubmit={handleAuthSubmit} className="space-y-2.5 text-xs">
@@ -1529,7 +1528,7 @@ export default function App() {
         </div>
       )}
 
-      <nav className="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-40">
+      <nav className="fixed bottom-0 inset-x-0 bg-white/95 border-t border-rose-200/80 z-40">
         <div className="max-w-xl mx-auto grid grid-cols-5 py-1.5">
           {[
             { id: 'home', label: 'Beranda', icon: Home },
