@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Search, Share2, Check, Database, Plus, Trash2, Edit3, Upload,
   User, LogOut, MapPin, ShieldCheck, MessageSquare,
   Home, FlaskConical, FolderOpen, X, Send, GraduationCap,
-  FileText, Presentation, LayoutGrid, Calendar, Image as ImageIcon
+  FileText, Presentation, LayoutGrid, Calendar, Image as ImageIcon,
+  Clock, Activity, PlayCircle, Video
 } from 'lucide-react';
 import {
   onAuthStateChanged,
@@ -17,7 +18,8 @@ import {
 } from 'firebase/firestore';
 import { auth, db } from './firebase';
 
-const LOGO_KEY = 'ruang_dirui_custom_logo_v1';
+const LOGO_KEY = 'dirui_assistant_custom_logo_v1';
+const LANG_KEY = 'dirui_assistant_lang_v1';
 
 const DEFAULT_BRAND_SVG =
   'data:image/svg+xml;utf8,' +
@@ -27,6 +29,114 @@ const DEFAULT_BRAND_SVG =
       <text x="14" y="33" font-family="Arial, sans-serif" font-weight="900" font-style="italic" font-size="30" fill="#c8102e">DIRUI</text>
     </svg>`
   );
+
+const UI_TEXT = {
+  id: {
+    appName: 'DIRUI Assistant',
+    loginBtn: 'Masuk / Daftar',
+    logoutBtn: 'Keluar',
+    greeting: 'Halo',
+    loadingApp: 'Memuat DIRUI Assistant...',
+    serviceManagerLabel: 'Service Manager',
+    cloudSync: 'Cloud Sync Aktif',
+    publicMode: 'Mode Publik',
+    searchPlaceholder: 'Cari alat, spesifikasi, artikel, populasi, atau berita DIRUI...',
+    mainMenuTitle: 'MENU UTAMA DIRUI ASSISTANT',
+    dbCmsLink: '+ Database Manual & CMS',
+    menus: {
+      spec: 'Spesification Alat',
+      pres: 'Modul Presentasi',
+      klinis: 'Artikel Klinis',
+      master: 'Master Product',
+      berita: 'Update Berita DIRUI'
+    },
+    nav: {
+      home: 'Beranda',
+      catalog: 'Katalog',
+      forum: 'Forum',
+      admin: 'Admin/DB',
+      profile: 'Profil'
+    },
+    popTitle: 'Peta Populasi DIRUI',
+    popSub: 'Sebaran unit instrumen berdasarkan data instalasi & wilayah',
+    installTitle: 'Real-Time Installation Tracker',
+    installSub: 'Progres instalasi & commissioning berjalan',
+    videoTitle: 'Panduan Video Teknis DIRUI',
+    videoSub: 'Video instalasi & troubleshooting langkah demi langkah',
+    tabInstallVid: 'Video Instalasi',
+    tabTroubleshootVid: 'Video Troubleshooting'
+  },
+  en: {
+    appName: 'DIRUI Assistant',
+    loginBtn: 'Sign In / Register',
+    logoutBtn: 'Sign Out',
+    greeting: 'Hello',
+    loadingApp: 'Loading DIRUI Assistant...',
+    serviceManagerLabel: 'Service Manager',
+    cloudSync: 'Cloud Sync Active',
+    publicMode: 'Public Mode',
+    searchPlaceholder: 'Search instruments, specs, articles, population, or DIRUI news...',
+    mainMenuTitle: 'DIRUI ASSISTANT MAIN MENU',
+    dbCmsLink: '+ Manual DB & CMS',
+    menus: {
+      spec: 'Spesification Alat',
+      pres: 'Modul Presentasi',
+      klinis: 'Artikel Klinis',
+      master: 'Master Product',
+      berita: 'Update Berita DIRUI'
+    },
+    nav: {
+      home: 'Home',
+      catalog: 'Catalog',
+      forum: 'Forum',
+      admin: 'Admin/DB',
+      profile: 'Profile'
+    },
+    popTitle: 'DIRUI Population Map',
+    popSub: 'Instrument distribution based on installation & regional data',
+    installTitle: 'Real-Time Installation Tracker',
+    installSub: 'Live installation & commissioning progress',
+    videoTitle: 'DIRUI Technical Video Guides',
+    videoSub: 'Step-by-step installation & troubleshooting videos',
+    tabInstallVid: 'Installation Videos',
+    tabTroubleshootVid: 'Troubleshooting Videos'
+  },
+  zh: {
+    appName: 'DIRUI Assistant',
+    loginBtn: '登录 / 注册',
+    logoutBtn: '退出',
+    greeting: '你好',
+    loadingApp: '正在加载 DIRUI Assistant...',
+    serviceManagerLabel: '服务经理',
+    cloudSync: '云同步已开启',
+    publicMode: '公开模式',
+    searchPlaceholder: '搜索仪器、规格、临床文章、装机分布或迪瑞新闻...',
+    mainMenuTitle: 'DIRUI ASSISTANT 主菜单',
+    dbCmsLink: '+ 手动数据库与 CMS',
+    menus: {
+      spec: 'Spesification Alat',
+      pres: 'Modul Presentasi',
+      klinis: 'Artikel Klinis',
+      master: 'Master Product',
+      berita: 'Update Berita DIRUI'
+    },
+    nav: {
+      home: '首页',
+      catalog: '产品目录',
+      forum: '技术论坛',
+      admin: '后台/数据库',
+      profile: '个人资料'
+    },
+    popTitle: 'DIRUI 装机分布地图',
+    popSub: '基于安装记录与区域的仪器分布情况',
+    installTitle: '实时安装进度追踪',
+    installSub: '正在进行的安装与调试进度',
+    videoTitle: 'DIRUI 技术视频指南',
+    videoSub: '分步安装与故障排查视频指导',
+    tabInstallVid: '安装视频',
+    tabTroubleshootVid: '故障排查视频'
+  }
+};
 
 const GUEST_PROFILE = {
   fullName: 'Partner / Tamu',
@@ -46,7 +156,7 @@ const MANAGER_PROFILE = {
   company: 'PT DIRUI Indonesia',
   city: 'Cakung, Jakarta Timur',
   phone: '+62 812-0000-0001',
-  bio: 'Service Manager & Super Administrator Ruang DIRUI.',
+  bio: 'Service Manager & Super Administrator DIRUI Assistant.',
   photoUrl: '',
   photoUpdatedAt: 0,
   email: ''
@@ -90,6 +200,8 @@ const INITIAL_SCHEMAS = [
 
 const INITIAL_RECORDS = [
   { id: 'rec-inst-1', schemaId: 'log_instalasi_rs', recordCode: 'rec-inst-1', values: { 'Rumah Sakit / Lab': 'RSUD / Labkesda Partner', 'Tipe Alat': 'DIRUI FUS-3000P', 'Kota / Provinsi': 'Bekasi, Jawa Barat', Status: 'Commissioning Selesai' } },
+  { id: 'rec-inst-2', schemaId: 'log_instalasi_rs', recordCode: 'rec-inst-2', values: { 'Rumah Sakit / Lab': 'RS Mitra Wilayah Timur', 'Tipe Alat': 'BCC-3900', 'Kota / Provinsi': 'Makassar, Sulawesi Selatan', Status: 'Instalasi & Kalibrasi' } },
+  { id: 'rec-inst-3', schemaId: 'log_instalasi_rs', recordCode: 'rec-inst-3', values: { 'Rumah Sakit / Lab': 'Lab Klinik Utama', 'Tipe Alat': 'CS-600B', 'Kota / Provinsi': 'Surabaya, Jawa Timur', Status: 'Training Operator' } },
   { id: 'rec-sp-1', schemaId: 'spare_parts_catalog', recordCode: 'rec-sp-1', values: { 'Part Number': 'DR-SP-3001', 'Nama Komponen': 'Flowcell Sedimen & Seal Kit', 'Kompatibel Alat': 'DIRUI FUS-3000P', Stok: '12' } }
 ];
 
@@ -161,6 +273,116 @@ const INITIAL_MODULE_DOCS = [
   }
 ];
 
+const INITIAL_VIDEO_GUIDES = [
+  {
+    id: 'vid-inst-1',
+    type: 'installation',
+    instrument: 'FUS-3000P',
+    title: 'Instalasi & Commissioning Awal DIRUI FUS-3000P',
+    duration: '06:45',
+    videoUrl: '',
+    summary: 'Cek grounding & jalur drainase, pasang Sheath Fluid & reagen, jalankan initial check dan focus calibration.'
+  },
+  {
+    id: 'vid-inst-2',
+    type: 'installation',
+    instrument: 'BCC-3900',
+    title: 'Unboxing, Penempatan & Setup Awal BCC-3900',
+    duration: '05:30',
+    videoUrl: '',
+    summary: 'Pastikan meja rata & suhu ruang stabil, hubungkan reagen hematologi, priming jalur, dan uji background.'
+  },
+  {
+    id: 'vid-ts-1',
+    type: 'troubleshooting',
+    instrument: 'FUS-3000P',
+    title: 'Penanganan Peringatan E-312 & Prosedur Debubble',
+    duration: '04:20',
+    videoUrl: '',
+    summary: 'Periksa kondisi Sheath Fluid & selang, jalankan Debubble 2x di Maintenance, tunggu 3 menit, lalu cek ulang.'
+  },
+  {
+    id: 'vid-ts-2',
+    type: 'troubleshooting',
+    instrument: 'CS-600B / CS-1200',
+    title: 'Pengecekan Optik, Probe & Pembersihan Jalur Kimia Klinik',
+    duration: '05:50',
+    videoUrl: '',
+    summary: 'Lakukan wash cycle terjadwal, periksa kebersihan sample/reagent probe, dan verifikasi blank/kalibrasi.'
+  }
+];
+
+const REGION_COORDS = [
+  { x: 14, y: 34, label: 'Sumatera' },
+  { x: 24, y: 68, label: 'Jakarta & Bekasi' },
+  { x: 29, y: 72, label: 'Jawa Barat & Tengah' },
+  { x: 38, y: 74, label: 'Jawa Timur' },
+  { x: 48, y: 46, label: 'Kalimantan' },
+  { x: 58, y: 58, label: 'Sulawesi' },
+  { x: 76, y: 60, label: 'Indonesia Timur' }
+];
+
+function getEmbedUrl(url = '') {
+  const clean = url.trim();
+  if (!clean) return '';
+  if (clean.includes('youtube.com/watch?v=')) {
+    const id = clean.split('v=')[1]?.split('&')[0];
+    return id ? `https://www.youtube.com/embed/${id}` : '';
+  }
+  if (clean.includes('youtu.be/')) {
+    const id = clean.split('youtu.be/')[1]?.split('?')[0];
+    return id ? `https://www.youtube.com/embed/${id}` : '';
+  }
+  if (clean.includes('youtube.com/embed/')) {
+    return clean;
+  }
+  return '';
+}
+
+function getInstallProgress(status = '') {
+  const s = status.toLowerCase();
+  if (s.includes('selesai') || s.includes('done') || s.includes('commissioning')) return 100;
+  if (s.includes('training') || s.includes('qc') || s.includes('kalibrasi')) return 80;
+  if (s.includes('instal') || s.includes('pasang')) return 55;
+  if (s.includes('persiapan') || s.includes('survey')) return 25;
+  return 45;
+}
+
+function DigitalClock({ lang = 'id' }) {
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const locale = lang === 'en' ? 'en-US' : lang === 'zh' ? 'zh-CN' : 'id-ID';
+  const timeStr = now.toLocaleTimeString(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false
+  });
+  const dateStr = now.toLocaleDateString(locale, {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  });
+
+  return (
+    <div className="flex items-center justify-between gap-2 bg-[#7a071b]/70 border border-white/15 rounded-2xl px-3.5 py-2 mb-3.5 text-white">
+      <div className="flex items-center gap-1.5 text-xs text-rose-100 truncate">
+        <Clock className="w-3.5 h-3.5 text-pink-200 shrink-0" />
+        <span className="truncate">{dateStr}</span>
+      </div>
+      <span className="font-mono text-xs font-extrabold tracking-wider tabular-nums shrink-0 bg-white/15 px-2.5 py-0.5 rounded-full">
+        {timeStr} WIB
+      </span>
+    </div>
+  );
+}
+
 function compressPhoto(file, maxSize = 480, quality = 0.78) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -198,6 +420,22 @@ function getPhotoSrc(photoUrl, photoUpdatedAt) {
 }
 
 export default function App() {
+  const [lang, setLang] = useState(() => {
+    try {
+      return localStorage.getItem(LANG_KEY) || 'id';
+    } catch {
+      return 'id';
+    }
+  });
+  const t = UI_TEXT[lang] || UI_TEXT.id;
+
+  const handleChangeLang = (nextLang) => {
+    setLang(nextLang);
+    try {
+      localStorage.setItem(LANG_KEY, nextLang);
+    } catch {}
+  };
+
   const [currentUser, setCurrentUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [userProfile, setUserProfile] = useState(GUEST_PROFILE);
@@ -236,6 +474,19 @@ export default function App() {
   const [usersList, setUsersList] = useState(INITIAL_USERS);
   const [trainings, setTrainings] = useState([]);
   const [forumPosts, setForumPosts] = useState(INITIAL_FORUM);
+
+  const [selectedSpotId, setSelectedSpotId] = useState('');
+  const [videoGuides, setVideoGuides] = useState(INITIAL_VIDEO_GUIDES);
+  const [videoTab, setVideoTab] = useState('installation');
+  const [videoForm, setVideoForm] = useState({
+    type: 'installation',
+    instrument: 'FUS-3000P',
+    title: '',
+    duration: '05:00',
+    videoUrl: '',
+    summary: ''
+  });
+  const [editingVideoId, setEditingVideoId] = useState(null);
 
   const [showCreateTable, setShowCreateTable] = useState(false);
   const [newTableTitle, setNewTableTitle] = useState('');
@@ -361,9 +612,112 @@ export default function App() {
       unsubs.push(onSnapshot(collection(db, 'portal_trainings'), (s) => { setTrainings(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
       unsubs.push(onSnapshot(collection(db, 'portal_modules'), (s) => { if (!s.empty) setModuleDocs(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
       unsubs.push(onSnapshot(collection(db, 'portal_bookings'), (s) => { if (!s.empty) setBookingList(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
+      unsubs.push(onSnapshot(collection(db, 'portal_video_guides'), (s) => { if (!s.empty) setVideoGuides(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
     } catch {}
     return () => unsubs.forEach((u) => u());
   }, []);
+
+  const installRecords = useMemo(
+    () =>
+      records.filter(
+        (r) =>
+          r.schemaId === 'log_instalasi_rs' ||
+          Boolean(r.values?.['Rumah Sakit / Lab']) ||
+          Boolean(r.values?.['Kota / Provinsi'])
+      ),
+    [records]
+  );
+
+  const populationSpots = useMemo(() => {
+    const grouped = new Map();
+    installRecords.forEach((rec, idx) => {
+      const val = rec.values || {};
+      const area = (val['Kota / Provinsi'] || val['Rumah Sakit / Lab'] || 'Wilayah DIRUI').trim();
+      const model = (val['Tipe Alat'] || 'Instrumen DIRUI').trim();
+      const facility = (val['Rumah Sakit / Lab'] || '').trim();
+      const status = (val.Status || 'Operasional').trim();
+      const key = area.toLowerCase();
+
+      if (!grouped.has(key)) {
+        const coord = REGION_COORDS[idx % REGION_COORDS.length];
+        grouped.set(key, {
+          id: `spot-${key}`,
+          region: area,
+          x: coord.x,
+          y: coord.y,
+          units: 1,
+          modelsSet: new Set([model]),
+          facilitiesSet: new Set(facility ? [facility] : []),
+          statusesSet: new Set([status])
+        });
+      } else {
+        const cur = grouped.get(key);
+        cur.units += 1;
+        cur.modelsSet.add(model);
+        if (facility) cur.facilitiesSet.add(facility);
+        cur.statusesSet.add(status);
+      }
+    });
+
+    return Array.from(grouped.values()).map((item) => ({
+      id: item.id,
+      region: item.region,
+      x: item.x,
+      y: item.y,
+      units: item.units,
+      models: Array.from(item.modelsSet).join(', '),
+      facilities: Array.from(item.facilitiesSet).join(', '),
+      statuses: Array.from(item.statusesSet).join(', ')
+    }));
+  }, [installRecords]);
+
+  const activeSpot =
+    populationSpots.find((s) => s.id === selectedSpotId) || populationSpots[0] || null;
+
+  const totalPopulationUnits = useMemo(
+    () => populationSpots.reduce((sum, item) => sum + (Number(item.units) || 0), 0),
+    [populationSpots]
+  );
+
+  const handleCycleInstallStatus = (rec) => {
+    if (!requireAdmin()) return;
+    const order = ['Persiapan Lokasi', 'Instalasi & Kalibrasi', 'Training Operator', 'Commissioning Selesai'];
+    const curStatus = rec.values?.Status || order[0];
+    const idx = order.findIndex((s) => s.toLowerCase() === curStatus.toLowerCase());
+    const nextStatus = order[(idx + 1) % order.length];
+    const nextValues = { ...(rec.values || {}), Status: nextStatus };
+    setRecords((prev) => prev.map((r) => (r.id === rec.id ? { ...r, values: nextValues } : r)));
+    updateDoc(doc(db, 'portal_records', rec.id), { values: nextValues }).catch(() => {});
+  };
+
+  const handleSaveVideoGuide = (e) => {
+    e.preventDefault();
+    if (!requireAdmin()) return;
+    if (!videoForm.title.trim()) return;
+    const id = editingVideoId || `vid-${Date.now()}`;
+    const payload = {
+      id,
+      type: videoForm.type || videoTab,
+      instrument: videoForm.instrument.trim() || 'DIRUI',
+      title: videoForm.title.trim(),
+      duration: videoForm.duration.trim() || '05:00',
+      videoUrl: videoForm.videoUrl.trim(),
+      summary: videoForm.summary.trim()
+    };
+    setVideoGuides((prev) =>
+      editingVideoId ? prev.map((v) => (v.id === id ? payload : v)) : [payload, ...prev]
+    );
+    setDoc(doc(db, 'portal_video_guides', id), payload, { merge: true }).catch(() => {});
+    setEditingVideoId(null);
+    setVideoForm({
+      type: videoTab,
+      instrument: 'FUS-3000P',
+      title: '',
+      duration: '05:00',
+      videoUrl: '',
+      summary: ''
+    });
+  };
 
   const activeSchema = schemas.find((s) => s.id === selectedSchemaId) || schemas[0];
   const activeRecords = records.filter((r) => r.schemaId === activeSchema?.id);
@@ -395,7 +749,7 @@ export default function App() {
       id,
       collectionName: (newTableCollection || newTableTitle).toLowerCase().replace(/[^a-z0-9_]+/g, '_'),
       tableName: newTableTitle.trim(),
-      description: 'Database manual Ruang DIRUI',
+      description: 'Database manual DIRUI Assistant',
       columns: cols.length ? cols : [{ name: 'Item', type: 'Teks' }]
     };
     setSchemas((prev) => [...prev, nextSchema]);
@@ -621,6 +975,19 @@ export default function App() {
   const filteredTools = tools.filter((t) => !q || t.name?.toLowerCase().includes(q) || t.subtitle?.toLowerCase().includes(q) || t.group?.toLowerCase().includes(q));
   const filteredForum = forumPosts.filter((fp) => (forumFilter === 'Semua' || fp.category === forumFilter) && (!q || fp.title?.toLowerCase().includes(q) || fp.instrument?.toLowerCase().includes(q)));
   const filteredRecords = activeRecords.filter((rec) => !q || Object.values(rec.values || {}).some((v) => String(v).toLowerCase().includes(q)));
+  const filteredInstalls = installRecords.filter(
+    (rec) =>
+      !q ||
+      Object.values(rec.values || {}).some((v) => String(v).toLowerCase().includes(q))
+  );
+  const filteredVideos = videoGuides.filter(
+    (v) =>
+      v.type === videoTab &&
+      (!q ||
+        v.title?.toLowerCase().includes(q) ||
+        v.instrument?.toLowerCase().includes(q) ||
+        v.summary?.toLowerCase().includes(q))
+  );
 
   const initials = (userProfile.fullName || 'PT').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
   const activeAvatar = getPhotoSrc(userProfile.photoUrl, userProfile.photoUpdatedAt);
@@ -629,34 +996,58 @@ export default function App() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#ffe4ea] via-[#ffd6e0] to-[#ffeef2] text-slate-900 pb-24">
       <header className="bg-gradient-to-b from-[#9e0b24] via-[#c8102e] to-[#e11d48] text-white rounded-b-[32px] shadow-md max-w-xl mx-auto px-4 pt-4 pb-6">
-        <div className="flex items-center justify-between gap-2 mb-4">
-          <div className="flex items-center gap-2">
-            <div className="bg-white rounded-xl px-2.5 py-1 flex items-center shadow-sm">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="bg-white rounded-xl px-2.5 py-1 flex items-center shadow-sm shrink-0">
               <img src={logoSrc} alt="DIRUI" onError={() => setLogoSrc(DEFAULT_BRAND_SVG)} className="h-6 w-auto object-contain" />
             </div>
-            <span className="text-xs font-semibold text-rose-100">Ruang DIRUI</span>
+            <span className="text-xs font-extrabold text-rose-100 truncate">{t.appName}</span>
           </div>
-          <div className="flex items-center gap-1.5">
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center rounded-full bg-white/15 p-0.5 text-[10px] font-extrabold">
+              {[
+                { code: 'id', label: 'ID' },
+                { code: 'en', label: 'EN' },
+                { code: 'zh', label: '中文' }
+              ].map((item) => (
+                <button
+                  key={item.code}
+                  type="button"
+                  onClick={() => handleChangeLang(item.code)}
+                  className={`px-2 py-0.5 rounded-full transition ${
+                    lang === item.code ? 'bg-white text-[#c8102e]' : 'text-white/90 hover:text-white'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
             <button onClick={handleShare} className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center" title="Bagikan Link">
               {copiedLink ? <Check className="w-4 h-4 text-emerald-200" /> : <Share2 className="w-4 h-4" />}
             </button>
+
             {currentUser ? (
-              <button onClick={() => signOut(auth)} className="px-3 py-1.5 rounded-full bg-white/20 hover:bg-white/30 text-xs font-bold flex items-center gap-1">
-                <LogOut className="w-3.5 h-3.5" /> Keluar
+              <button onClick={() => signOut(auth)} className="px-2.5 py-1.5 rounded-full bg-white/20 hover:bg-white/30 text-xs font-bold flex items-center gap-1">
+                <LogOut className="w-3.5 h-3.5" /> {t.logoutBtn}
               </button>
             ) : (
-              <button onClick={() => { setAuthMode('login'); setShowAuthModal(true); }} className="px-3.5 py-1.5 rounded-full bg-white text-[#c8102e] hover:bg-rose-50 text-xs font-extrabold shadow-sm">
-                Masuk / Daftar
+              <button onClick={() => { setAuthMode('login'); setShowAuthModal(true); }} className="px-3 py-1.5 rounded-full bg-white text-[#c8102e] hover:bg-rose-50 text-xs font-extrabold shadow-sm">
+                {t.loginBtn}
               </button>
             )}
+
             <button onClick={() => setActiveNav('profile')} className="w-8 h-8 rounded-full bg-white text-[#c8102e] font-extrabold text-xs flex items-center justify-center shadow overflow-hidden" title="Profil">
               {activeAvatar ? <img src={activeAvatar} alt="Profil" className="w-full h-full object-cover" /> : initials}
             </button>
           </div>
         </div>
 
+        <DigitalClock lang={lang} />
+
         <div className="mb-3">
-          <h1 className="text-[22px] font-extrabold tracking-tight">{authReady ? `Halo, ${userProfile.fullName}` : 'Memuat Ruang DIRUI...'}</h1>
+          <h1 className="text-[22px] font-extrabold tracking-tight">{authReady ? `${t.greeting}, ${userProfile.fullName}` : t.loadingApp}</h1>
           <div className="flex flex-wrap items-center gap-2 mt-1.5">
             <span className="px-3 py-0.5 rounded-full bg-white/20 text-white text-xs font-bold">{userProfile.role}</span>
             <span className="inline-flex items-center gap-1 text-xs text-rose-100"><MapPin className="w-3.5 h-3.5 text-pink-200" />{userProfile.city}</span>
@@ -666,16 +1057,16 @@ export default function App() {
         <div className="flex items-center justify-between gap-2 bg-[#7a071b]/70 border border-white/15 rounded-full px-3.5 py-2 mb-3.5 text-xs">
           <div className="flex items-center gap-1.5 truncate">
             <ShieldCheck className="w-4 h-4 text-pink-200 shrink-0" />
-            <span className="truncate">Service Manager: <strong>{MANAGER_PROFILE.fullName}</strong></span>
+            <span className="truncate">{t.serviceManagerLabel}: <strong>{MANAGER_PROFILE.fullName}</strong></span>
           </div>
           <span className="px-2.5 py-0.5 rounded-full bg-white/20 border border-white/30 text-white font-bold text-[11px] shrink-0">
-            {currentUser ? 'Cloud Sync Aktif' : 'Mode Publik'}
+            {currentUser ? t.cloudSync : t.publicMode}
           </span>
         </div>
 
         <div className="relative">
           <Search className="w-4 h-4 text-rose-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Cari alat, spesifikasi, artikel, atau berita DIRUI..." className="w-full pl-10 pr-4 py-3 rounded-2xl bg-white text-slate-800 placeholder:text-slate-400 text-sm shadow-sm focus:outline-none" />
+          <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder={t.searchPlaceholder} className="w-full pl-10 pr-4 py-3 rounded-2xl bg-white text-slate-800 placeholder:text-slate-400 text-sm shadow-sm focus:outline-none" />
         </div>
       </header>
 
@@ -796,16 +1187,16 @@ export default function App() {
 
             <section className="space-y-2.5">
               <div className="flex items-center justify-between px-1">
-                <span className="text-[11px] font-extrabold tracking-wider text-[#9e0b24] uppercase">MENU UTAMA RUANG DIRUI</span>
-                <button onClick={() => { setActiveNav('admin'); setAdminSubTab('db_manual'); }} className="text-xs font-bold text-[#c8102e] hover:underline">+ Database Manual &amp; CMS</button>
+                <span className="text-[11px] font-extrabold tracking-wider text-[#9e0b24] uppercase">{t.mainMenuTitle}</span>
+                <button onClick={() => { setActiveNav('admin'); setAdminSubTab('db_manual'); }} className="text-xs font-bold text-[#c8102e] hover:underline">{t.dbCmsLink}</button>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 {[
-                  { label: 'Spesification Alat', icon: FlaskConical },
-                  { label: 'Modul Presentasi', icon: Presentation },
-                  { label: 'Artikel Klinis', icon: FileText },
-                  { label: 'Master Product', icon: LayoutGrid },
-                  { label: 'Update Berita DIRUI', icon: Calendar }
+                  { key: 'spec', label: t.menus.spec, icon: FlaskConical },
+                  { key: 'pres', label: t.menus.pres, icon: Presentation },
+                  { key: 'klinis', label: t.menus.klinis, icon: FileText },
+                  { key: 'master', label: t.menus.master, icon: LayoutGrid },
+                  { key: 'berita', label: t.menus.berita, icon: Calendar }
                 ].map((tile) => {
                   const Icon = tile.icon;
                   const count = tile.label === 'Master Product'
@@ -814,7 +1205,7 @@ export default function App() {
                   const isActive = activeModuleMenu === tile.label;
                   return (
                     <button
-                      key={tile.label}
+                      key={tile.key}
                       type="button"
                       onClick={() => setActiveModuleMenu(isActive ? null : tile.label)}
                       className={`relative rounded-2xl p-3.5 shadow-sm border flex items-center gap-3 text-left transition ${
@@ -840,7 +1231,7 @@ export default function App() {
               <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200 space-y-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <span className="text-[10px] font-extrabold uppercase text-[#c8102e]">MODUL RUANG DIRUI</span>
+                    <span className="text-[10px] font-extrabold uppercase text-[#c8102e]">{t.appName}</span>
                     <h3 className="text-base font-extrabold text-slate-900">{activeModuleMenu}</h3>
                   </div>
                   <button
@@ -865,10 +1256,10 @@ export default function App() {
                       </button>
                     </div>
                     <div className="grid grid-cols-1 gap-1.5">
-                      {tools.map((t) => (
-                        <div key={t.id} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-xl border border-rose-100">
-                          <span className="font-bold text-slate-800 truncate">{t.name}</span>
-                          <span className="text-[10px] font-bold text-[#c8102e] shrink-0 ml-2">{t.throughput}</span>
+                      {tools.map((toolItem) => (
+                        <div key={toolItem.id} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-xl border border-rose-100">
+                          <span className="font-bold text-slate-800 truncate">{toolItem.name}</span>
+                          <span className="text-[10px] font-bold text-[#c8102e] shrink-0 ml-2">{toolItem.throughput}</span>
                         </div>
                       ))}
                     </div>
@@ -1044,6 +1435,353 @@ export default function App() {
             )}
 
             <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-9 h-9 rounded-xl bg-rose-100 text-[#c8102e] flex items-center justify-center shrink-0">
+                    <MapPin className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-extrabold text-slate-900">{t.popTitle}</h3>
+                    <p className="text-[11px] text-slate-500">{t.popSub}</p>
+                  </div>
+                </div>
+                <span className="px-2.5 py-1 rounded-full bg-rose-100 text-[#9e0b24] text-[11px] font-extrabold shrink-0">
+                  {totalPopulationUnits} Unit &bull; {populationSpots.length} Wilayah
+                </span>
+              </div>
+
+              <div className="relative rounded-2xl overflow-hidden border border-rose-200 bg-gradient-to-br from-[#fff5f7] via-[#ffe4eb] to-[#ffd6e0] p-2">
+                <svg viewBox="0 0 100 85" className="w-full h-36 rounded-xl bg-white/70">
+                  <rect x="0" y="0" width="100" height="85" fill="#fff8fa" />
+                  <path d="M8 31 L20 36 L18 42 L6 36 Z" fill="#fecdd3" stroke="#fda4af" strokeWidth="0.6" />
+                  <path d="M21 66 L41 72 L40 76 L20 70 Z" fill="#fecdd3" stroke="#fda4af" strokeWidth="0.6" />
+                  <path d="M43 40 L55 43 L52 55 L41 51 Z" fill="#fecdd3" stroke="#fda4af" strokeWidth="0.6" />
+                  <path d="M55 50 L63 52 L59 66 L53 63 Z" fill="#fecdd3" stroke="#fda4af" strokeWidth="0.6" />
+                  <path d="M70 53 L87 56 L85 68 L69 64 Z" fill="#fecdd3" stroke="#fda4af" strokeWidth="0.6" />
+                  {populationSpots.map((spot) => {
+                    const isSelected = activeSpot?.id === spot.id;
+                    return (
+                      <g
+                        key={spot.id}
+                        onClick={() => setSelectedSpotId(spot.id)}
+                        className="cursor-pointer"
+                      >
+                        <circle
+                          cx={spot.x}
+                          cy={spot.y}
+                          r={isSelected ? 5.2 : 3.8}
+                          fill={isSelected ? '#9e0b24' : '#c8102e'}
+                          fillOpacity={isSelected ? 0.95 : 0.78}
+                          stroke="#ffffff"
+                          strokeWidth="1.1"
+                        />
+                        <text
+                          x={spot.x}
+                          y={spot.y + 1.2}
+                          textAnchor="middle"
+                          fill="#ffffff"
+                          fontSize="3"
+                          fontWeight="bold"
+                        >
+                          {spot.units}
+                        </text>
+                      </g>
+                    );
+                  })}
+                </svg>
+
+                {activeSpot && (
+                  <div className="mt-2 p-2.5 rounded-xl bg-white border border-rose-200 text-xs flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-extrabold text-[#9e0b24] truncate">{activeSpot.region}</p>
+                      <p className="text-[11px] text-slate-600 truncate">Alat: {activeSpot.models}</p>
+                      {activeSpot.facilities && (
+                        <p className="text-[11px] text-slate-500 truncate">Lokasi: {activeSpot.facilities}</p>
+                      )}
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-[#c8102e] text-white text-[10px] font-extrabold shrink-0">
+                      {activeSpot.units} Unit
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {populationSpots.map((spot) => (
+                  <button
+                    key={spot.id}
+                    type="button"
+                    onClick={() => setSelectedSpotId(spot.id)}
+                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold border transition ${
+                      activeSpot?.id === spot.id
+                        ? 'bg-[#c8102e] text-white border-[#c8102e]'
+                        : 'bg-rose-50/80 text-slate-700 border-rose-200'
+                    }`}
+                  >
+                    {spot.region} ({spot.units})
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-9 h-9 rounded-xl bg-rose-100 text-[#c8102e] flex items-center justify-center shrink-0">
+                    <Activity className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-extrabold text-slate-900">{t.installTitle}</h3>
+                    <p className="text-[11px] text-slate-500">{t.installSub}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { setSelectedSchemaId('log_instalasi_rs'); setActiveNav('admin'); setAdminSubTab('db_manual'); }}
+                  className="text-xs font-bold text-[#c8102e] underline shrink-0"
+                >
+                  Kelola Data
+                </button>
+              </div>
+
+              <div className="space-y-2.5 text-xs">
+                {filteredInstalls.slice(0, 4).map((rec) => {
+                  const val = rec.values || {};
+                  const statusText = val.Status || 'Proses Instalasi';
+                  const pct = getInstallProgress(statusText);
+                  return (
+                    <div key={rec.id} className="p-3 rounded-2xl bg-rose-50/50 border border-rose-200/80 space-y-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-extrabold text-slate-900 truncate">
+                            {val['Rumah Sakit / Lab'] || 'Fasilitas Kesehatan'}
+                          </p>
+                          <p className="text-[11px] text-slate-500 truncate">
+                            {val['Tipe Alat'] || 'DIRUI'} &bull; {val['Kota / Provinsi'] || '-'}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleCycleInstallStatus(rec)}
+                          title={isAdmin ? 'Klik untuk ubah status progres' : statusText}
+                          className="px-2 py-0.5 rounded-full bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold shrink-0"
+                        >
+                          {statusText} ({pct}%)
+                        </button>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-rose-100 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-[#c8102e] to-[#e11d48] transition-all"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-9 h-9 rounded-xl bg-rose-100 text-[#c8102e] flex items-center justify-center shrink-0">
+                    <Video className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-extrabold text-slate-900">{t.videoTitle}</h3>
+                    <p className="text-[11px] text-slate-500">{t.videoSub}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 bg-rose-50 p-1 rounded-2xl text-xs font-extrabold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVideoTab('installation');
+                    setVideoForm((prev) => ({ ...prev, type: 'installation' }));
+                  }}
+                  className={`py-2 rounded-xl transition ${
+                    videoTab === 'installation' ? 'bg-[#c8102e] text-white' : 'text-slate-600'
+                  }`}
+                >
+                  {t.tabInstallVid}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVideoTab('troubleshooting');
+                    setVideoForm((prev) => ({ ...prev, type: 'troubleshooting' }));
+                  }}
+                  className={`py-2 rounded-xl transition ${
+                    videoTab === 'troubleshooting' ? 'bg-[#c8102e] text-white' : 'text-slate-600'
+                  }`}
+                >
+                  {t.tabTroubleshootVid}
+                </button>
+              </div>
+
+              <div className="space-y-2.5 text-xs">
+                {filteredVideos.map((vid) => {
+                  const embedSrc = getEmbedUrl(vid.videoUrl);
+                  return (
+                    <div key={vid.id} className="p-3 rounded-2xl border border-rose-200/80 bg-rose-50/40 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-1.5 mb-1">
+                            <span className="px-2 py-0.5 rounded bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold">
+                              {vid.instrument}
+                            </span>
+                            <span className="text-[10px] font-bold text-slate-400">{vid.duration}</span>
+                          </div>
+                          <h4 className="font-extrabold text-slate-900">{vid.title}</h4>
+                        </div>
+                        {isAdmin && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!requireAdmin()) return;
+                                setEditingVideoId(vid.id);
+                                setVideoForm({
+                                  type: vid.type || videoTab,
+                                  instrument: vid.instrument || '',
+                                  title: vid.title || '',
+                                  duration: vid.duration || '05:00',
+                                  videoUrl: vid.videoUrl || '',
+                                  summary: vid.summary || ''
+                                });
+                              }}
+                              className="px-2 py-1 rounded-lg bg-white border border-rose-200 font-bold"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!requireAdmin()) return;
+                                setVideoGuides((prev) => prev.filter((item) => item.id !== vid.id));
+                                deleteDoc(doc(db, 'portal_video_guides', vid.id)).catch(() => {});
+                              }}
+                              className="p-1.5 rounded-lg bg-rose-100 text-[#c8102e]"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {embedSrc ? (
+                        <iframe
+                          src={embedSrc}
+                          title={vid.title}
+                          className="w-full h-44 rounded-xl border border-rose-200 bg-black"
+                          allowFullScreen
+                        />
+                      ) : vid.videoUrl ? (
+                        <video
+                          src={vid.videoUrl}
+                          controls
+                          className="w-full h-44 rounded-xl border border-rose-200 bg-black"
+                        />
+                      ) : (
+                        <div className="p-3 rounded-xl bg-white border border-dashed border-rose-200 flex items-center gap-2 text-slate-500">
+                          <PlayCircle className="w-5 h-5 text-[#c8102e] shrink-0" />
+                          <span className="text-[11px]">
+                            Tautan video belum diisi — admin dapat menambahkan URL MP4 atau YouTube di bawah.
+                          </span>
+                        </div>
+                      )}
+
+                      {vid.summary && <p className="text-slate-600">{vid.summary}</p>}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {isAdmin && (
+                <form onSubmit={handleSaveVideoGuide} className="pt-3 border-t border-rose-200/80 space-y-2 text-xs">
+                  <p className="font-extrabold text-[#9e0b24]">
+                    {editingVideoId ? 'Edit Panduan Video' : `+ Tambah Video (${videoTab === 'installation' ? 'Instalasi' : 'Troubleshooting'})`}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      value={videoForm.type}
+                      onChange={(e) => setVideoForm({ ...videoForm, type: e.target.value })}
+                      className="px-3 py-2 rounded-xl border border-rose-200 bg-white font-semibold"
+                    >
+                      <option value="installation">Video Instalasi</option>
+                      <option value="troubleshooting">Video Troubleshooting</option>
+                    </select>
+                    <input
+                      type="text"
+                      placeholder="Durasi (mis. 05:30)"
+                      value={videoForm.duration}
+                      onChange={(e) => setVideoForm({ ...videoForm, duration: e.target.value })}
+                      className="px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      required
+                      placeholder="Seri Alat (mis. FUS-3000P)"
+                      value={videoForm.instrument}
+                      onChange={(e) => setVideoForm({ ...videoForm, instrument: e.target.value })}
+                      className="px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                    />
+                    <input
+                      type="text"
+                      placeholder="URL Video (YouTube / .mp4)"
+                      value={videoForm.videoUrl}
+                      onChange={(e) => setVideoForm({ ...videoForm, videoUrl: e.target.value })}
+                      className="px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                    />
+                  </div>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Judul Panduan Video"
+                    value={videoForm.title}
+                    onChange={(e) => setVideoForm({ ...videoForm, title: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                  />
+                  <textarea
+                    rows={2}
+                    placeholder="Ringkasan langkah instalasi / troubleshooting..."
+                    value={videoForm.summary}
+                    onChange={(e) => setVideoForm({ ...videoForm, summary: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                  />
+                  <div className="flex gap-2">
+                    <button type="submit" className="flex-1 py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">
+                      {editingVideoId ? 'Simpan Perubahan Video' : 'Simpan Video Panduan'}
+                    </button>
+                    {editingVideoId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingVideoId(null);
+                          setVideoForm({
+                            type: videoTab,
+                            instrument: 'FUS-3000P',
+                            title: '',
+                            duration: '05:00',
+                            videoUrl: '',
+                            summary: ''
+                          });
+                        }}
+                        className="px-3 py-2.5 rounded-xl bg-rose-50 text-[#9e0b24] font-bold"
+                      >
+                        Batal
+                      </button>
+                    )}
+                  </div>
+                </form>
+              )}
+            </section>
+
+            <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#9e0b24] uppercase">
                   <Database className="w-4 h-4 text-[#c8102e]" />
@@ -1069,7 +1807,7 @@ export default function App() {
               <p className="text-xs text-slate-500">Soal alat atau kasus lapangan DIRUI</p>
               <div className="flex items-center justify-between pt-1 text-xs">
                 <button onClick={() => setActiveNav('forum')} className="font-extrabold text-[#c8102e]">Tanya &rarr;</button>
-                <span className="text-slate-400">Service Manager: {MANAGER_PROFILE.fullName}</span>
+                <span className="text-slate-400">{t.serviceManagerLabel}: {MANAGER_PROFILE.fullName}</span>
               </div>
             </section>
           </>
@@ -1375,7 +2113,7 @@ export default function App() {
             {adminSubTab === 'berita_cms' && (
               <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200 text-xs">
                 <h3 className="text-sm font-extrabold mb-1">Berita &amp; SOP Teknis</h3>
-                <p className="text-slate-600">SOP instalasi, kalibrasi, dan troubleshooting DIRUI IVD ({trainings.length + moduleDocs.length} materi aktif).</p>
+                <p className="text-slate-600">SOP instalasi, kalibrasi, dan troubleshooting DIRUI IVD ({trainings.length + moduleDocs.length + videoGuides.length} materi aktif).</p>
               </section>
             )}
           </>
@@ -1497,7 +2235,7 @@ export default function App() {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-3xl p-5 w-full max-w-md space-y-3">
             <div className="flex items-center justify-between">
-              <h4 className="font-extrabold text-sm">{authMode === 'login' ? 'Masuk Akun Ruang DIRUI' : 'Daftar User Baru'}</h4>
+              <h4 className="font-extrabold text-sm">{authMode === 'login' ? `Masuk Akun ${t.appName}` : 'Daftar User Baru'}</h4>
               <button onClick={() => setShowAuthModal(false)}><X className="w-5 h-5 text-slate-400" /></button>
             </div>
             <div className="grid grid-cols-2 bg-rose-50 p-1 rounded-xl text-xs font-bold">
@@ -1531,11 +2269,11 @@ export default function App() {
       <nav className="fixed bottom-0 inset-x-0 bg-white/95 border-t border-rose-200/80 z-40">
         <div className="max-w-xl mx-auto grid grid-cols-5 py-1.5">
           {[
-            { id: 'home', label: 'Beranda', icon: Home },
-            { id: 'catalog', label: 'Katalog', icon: FlaskConical },
-            { id: 'forum', label: 'Forum', icon: MessageSquare },
-            { id: 'admin', label: 'Admin/DB', icon: Database },
-            { id: 'profile', label: 'Profil', icon: User }
+            { id: 'home', label: t.nav.home, icon: Home },
+            { id: 'catalog', label: t.nav.catalog, icon: FlaskConical },
+            { id: 'forum', label: t.nav.forum, icon: MessageSquare },
+            { id: 'admin', label: t.nav.admin, icon: Database },
+            { id: 'profile', label: t.nav.profile, icon: User }
           ].map((item) => {
             const Icon = item.icon;
             const active = activeNav === item.id;
