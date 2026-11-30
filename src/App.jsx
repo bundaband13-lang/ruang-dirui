@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Search, Share2, Check, Plus, Trash2, Edit3, Upload,
   User, LogOut, MapPin, ShieldCheck, MessageSquare,
   Home, FlaskConical, FolderOpen, X, Send, GraduationCap,
   FileText, Presentation, LayoutGrid, Calendar, Image as ImageIcon,
   Clock, PlayCircle, Video, ArrowLeft, Download, Sparkles,
-  Paperclip, ChevronRight, SlidersHorizontal
+  Paperclip, ChevronRight, SlidersHorizontal, RefreshCw
 } from 'lucide-react';
 import {
   onAuthStateChanged,
@@ -23,6 +23,8 @@ const LOGO_KEY = 'dirui_assistant_custom_logo_v2';
 const LANG_KEY = 'dirui_assistant_lang_v2';
 const LOCAL_USERS_KEY = 'dirui_assistant_local_users_v1';
 const LOCAL_VIDEOS_KEY = 'dirui_assistant_local_videos_v1';
+const LOCAL_FORUM_KEY = 'dirui_assistant_local_forum_v1';
+const FORUM_CHANNEL_NAME = 'dirui_forum_sync_v1';
 
 const DEFAULT_BRAND_SVG =
   'data:image/svg+xml;utf8,' +
@@ -229,6 +231,8 @@ const INITIAL_USERS = [
 const INITIAL_FORUM = [
   {
     id: 'fp-1',
+    createdAtMs: 1735689600000,
+    createdLabel: '08:00',
     instrument: 'FUS-3000P',
     category: 'Urinalysis',
     location: 'Jawa Barat - Bandung',
@@ -237,6 +241,7 @@ const INITIAL_FORUM = [
     authorLine: 'Oleh: Budi Santoso (Teknisi)',
     attachments: [],
     aiReply: 'Untuk peringatan E-312 pada FUS-3000P setelah penggantian Sheath Fluid: (1) pastikan botol Sheath Fluid terpasang rapat dan selang tidak terjepit/terlipat, (2) jalankan menu Maintenance -> Debubble sebanyak 2 siklus, (3) tunggu ±3 menit hingga gelembung mikro mereda, lalu jalankan Focus Calibration dan cek ulang kontrol.',
+    syncStatus: 'Tersinkron Cloud',
     replies: [
       {
         id: 'rep-1',
@@ -244,7 +249,7 @@ const INITIAL_FORUM = [
         authorRole: 'Service Manager',
         text: 'Konfirmasi langkah AI tepat. Pastikan juga level cairan dan priming jalur berjalan normal sebelum running sampel rutin.',
         attachments: [],
-        createdAt: 'Hari ini'
+        createdAt: '08:15'
       }
     ]
   }
@@ -527,9 +532,21 @@ export default function App() {
       return INITIAL_USERS;
     }
   });
-  const [forumPosts, setForumPosts] = useState(INITIAL_FORUM);
+
+  const [forumPosts, setForumPosts] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LOCAL_FORUM_KEY) || '[]');
+      if (Array.isArray(saved) && saved.length) {
+        return saved.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+      }
+      return INITIAL_FORUM;
+    } catch {
+      return INITIAL_FORUM;
+    }
+  });
   const [aiThinkingId, setAiThinkingId] = useState('');
   const [creatingQuestion, setCreatingQuestion] = useState(false);
+  const [forumSyncTick, setForumSyncTick] = useState(0);
 
   // Video yang diupload langsung oleh admin (bukan URL)
   const [videoGuides, setVideoGuides] = useState(() => {
@@ -627,6 +644,55 @@ export default function App() {
   }, [videoGuides]);
 
   useEffect(() => {
+    try {
+      localStorage.setItem(LOCAL_FORUM_KEY, JSON.stringify(forumPosts));
+    } catch {}
+  }, [forumPosts]);
+
+  useEffect(() => {
+    let channel;
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        channel = new BroadcastChannel(FORUM_CHANNEL_NAME);
+        channel.onmessage = (ev) => {
+          if (Array.isArray(ev.data?.posts) && ev.data.posts.length) {
+            setForumPosts(
+              [...ev.data.posts].sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0))
+            );
+          }
+        };
+      }
+    } catch {}
+
+    const onStorage = (e) => {
+      if (e.key === LOCAL_FORUM_KEY && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          if (Array.isArray(parsed) && parsed.length) {
+            setForumPosts(parsed.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0)));
+          }
+        } catch {}
+      }
+    };
+    window.addEventListener('storage', onStorage);
+
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      if (channel) channel.close();
+    };
+  }, []);
+
+  const broadcastForum = (nextPosts) => {
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        const ch = new BroadcastChannel(FORUM_CHANNEL_NAME);
+        ch.postMessage({ posts: nextPosts });
+        ch.close();
+      }
+    } catch {}
+  };
+
+  useEffect(() => {
     let unsub = () => {};
     try {
       unsub = onAuthStateChanged(auth, async (user) => {
@@ -689,7 +755,14 @@ export default function App() {
           });
         }
       }));
-      unsubs.push(onSnapshot(collection(db, 'portal_forum'), (s) => { if (!s.empty) setForumPosts(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
+      unsubs.push(onSnapshot(collection(db, 'portal_forum'), (s) => {
+        if (!s.empty) {
+          const cloudPosts = s.docs
+            .map((d) => ({ id: d.id, ...d.data(), syncStatus: 'Tersinkron Cloud' }))
+            .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+          setForumPosts(cloudPosts);
+        }
+      }));
       unsubs.push(onSnapshot(collection(db, 'portal_modules'), (s) => { if (!s.empty) setModuleDocs(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
       unsubs.push(onSnapshot(collection(db, 'portal_bookings'), (s) => { if (!s.empty) setBookingList(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
       unsubs.push(onSnapshot(collection(db, 'portal_video_guides'), (s) => {
@@ -711,18 +784,29 @@ export default function App() {
       }));
     } catch {}
     return () => unsubs.forEach((u) => u());
-  }, []);
+  }, [forumSyncTick]);
 
-  const readFileAsAttachment = (file) =>
-    new Promise((resolve, reject) => {
+  const readFileAsAttachment = async (file) => {
+    if (file.type.startsWith('image/')) {
+      const dataUrl = await compressPhoto(file, 640, 0.72);
+      return {
+        id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: file.name,
+        kind: 'image',
+        mimeType: 'image/jpeg',
+        sizeKb: Math.max(1, Math.round(dataUrl.length * 0.75 / 1024)),
+        dataUrl
+      };
+    }
+
+    return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onerror = () => reject(new Error('Gagal membaca file lampiran.'));
       reader.onload = () => {
-        const isImage = file.type.startsWith('image/');
         resolve({
           id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           name: file.name,
-          kind: isImage ? 'image' : 'file',
+          kind: 'file',
           mimeType: file.type || 'application/octet-stream',
           sizeKb: Math.max(1, Math.round(file.size / 1024)),
           dataUrl: String(reader.result || '')
@@ -730,6 +814,16 @@ export default function App() {
       };
       reader.readAsDataURL(file);
     });
+  };
+
+  const prepareCloudAttachments = (atts = []) =>
+    atts.map((a) => ({
+      id: a.id,
+      name: a.name,
+      kind: a.kind,
+      sizeKb: a.sizeKb,
+      dataUrl: a.dataUrl && a.dataUrl.length < 220000 ? a.dataUrl : ''
+    }));
 
   const handleVideoFileUpload = (e) => {
     if (!requireAdmin()) {
@@ -771,7 +865,6 @@ export default function App() {
     setVideoGuides((prev) =>
       editingVideoId ? prev.map((v) => (v.id === id ? payload : v)) : [payload, ...prev]
     );
-    // Hindari menyimpan base64 video besar ke Firestore bila terlalu panjang
     const firestorePayload = {
       ...payload,
       videoUrl: payload.videoUrl.startsWith('data:') && payload.videoUrl.length > 750000 ? '' : payload.videoUrl
@@ -848,10 +941,15 @@ export default function App() {
     e.preventDefault();
     if (!askTitle.trim()) return;
     setCreatingQuestion(true);
-    const postId = `fp-${Date.now()}`;
+
+    const nowMs = Date.now();
+    const postId = `fp-${nowMs}`;
     const attachmentsSnapshot = [...askAttachments];
+
     const post = {
       id: postId,
+      createdAtMs: nowMs,
+      createdLabel: new Date(nowMs).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
       instrument: askInstrument.trim() || 'DIRUI',
       category: askCategory,
       location: userProfile.city || INDONESIA_REGIONS[10],
@@ -860,10 +958,15 @@ export default function App() {
       authorLine: `Oleh: ${userProfile.fullName} (${userProfile.role})`,
       attachments: attachmentsSnapshot,
       aiReply: 'Gemini AI sedang menganalisis pertanyaan Anda...',
-      replies: []
+      replies: [],
+      syncStatus: 'Menyimpan...'
     };
 
-    setForumPosts((prev) => [post, ...prev]);
+    setForumPosts((prev) => {
+      const next = [post, ...prev];
+      broadcastForum(next);
+      return next;
+    });
     setAskTitle('');
     setAskBody('');
     setAskAttachments([]);
@@ -877,21 +980,36 @@ export default function App() {
       attachments: attachmentsSnapshot
     });
 
-    setForumPosts((prev) =>
-      prev.map((item) => (item.id === postId ? { ...item, aiReply: aiAnswer } : item))
-    );
-
     const firestorePost = {
-      ...post,
+      id: postId,
+      createdAtMs: nowMs,
+      createdLabel: post.createdLabel,
+      instrument: post.instrument,
+      category: post.category,
+      location: post.location,
+      title: post.title,
+      body: post.body,
+      authorLine: post.authorLine,
+      attachments: prepareCloudAttachments(attachmentsSnapshot),
       aiReply: aiAnswer,
-      attachments: attachmentsSnapshot.map((a) => ({
-        id: a.id,
-        name: a.name,
-        kind: a.kind,
-        sizeKb: a.sizeKb
-      }))
+      replies: []
     };
-    setDoc(doc(db, 'portal_forum', postId), firestorePost).catch(() => {});
+
+    let syncLabel = 'Tersinkron Cloud';
+    try {
+      await setDoc(doc(db, 'portal_forum', postId), firestorePost);
+    } catch {
+      syncLabel = 'Lokal (Cek Rules Firestore)';
+    }
+
+    setForumPosts((prev) => {
+      const next = prev.map((item) =>
+        item.id === postId ? { ...item, aiReply: aiAnswer, syncStatus: syncLabel } : item
+      );
+      broadcastForum(next);
+      return next;
+    });
+
     setCreatingQuestion(false);
   };
 
@@ -904,15 +1022,19 @@ export default function App() {
       category: post.category,
       attachments: post.attachments || []
     });
-    setForumPosts((prev) =>
-      prev.map((item) => (item.id === post.id ? { ...item, aiReply: answer } : item))
-    );
+
+    setForumPosts((prev) => {
+      const next = prev.map((item) => (item.id === post.id ? { ...item, aiReply: answer } : item));
+      broadcastForum(next);
+      return next;
+    });
+
     updateDoc(doc(db, 'portal_forum', post.id), { aiReply: answer }).catch(() => {});
     setAiThinkingId('');
   };
 
   // Siapa saja bisa membalas (tidak dibatasi admin)
-  const handleSendReply = (postId) => {
+  const handleSendReply = async (postId) => {
     const text = (replyDrafts[postId] || '').trim();
     const atts = replyAttachments[postId] || [];
     if (!text && !atts.length) return;
@@ -922,24 +1044,31 @@ export default function App() {
       authorName: currentUser ? userProfile.fullName : GUEST_PROFILE.fullName,
       authorRole: currentUser ? userProfile.role : GUEST_PROFILE.role,
       text: text || `Mengirim lampiran (${atts.length} file)`,
-      attachments: atts,
-      createdAt: 'Baru saja'
+      attachments: prepareCloudAttachments(atts),
+      createdAt: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
     };
 
-    setForumPosts((prev) =>
-      prev.map((p) =>
-        p.id === postId ? { ...p, replies: [...(p.replies || []), newReply] } : p
-      )
-    );
+    const target = forumPosts.find((p) => p.id === postId);
+    const nextReplies = [...(target?.replies || []), newReply];
+
+    setForumPosts((prev) => {
+      const next = prev.map((p) => (p.id === postId ? { ...p, replies: nextReplies } : p));
+      broadcastForum(next);
+      return next;
+    });
     setReplyDrafts((prev) => ({ ...prev, [postId]: '' }));
     setReplyAttachments((prev) => ({ ...prev, [postId]: [] }));
 
-    const target = forumPosts.find((p) => p.id === postId);
-    const nextReplies = [...(target?.replies || []), newReply].map((r) => ({
-      ...r,
-      attachments: (r.attachments || []).map((a) => ({ id: a.id, name: a.name, kind: a.kind, sizeKb: a.sizeKb }))
-    }));
-    updateDoc(doc(db, 'portal_forum', postId), { replies: nextReplies }).catch(() => {});
+    try {
+      await updateDoc(doc(db, 'portal_forum', postId), { replies: nextReplies });
+      setForumPosts((prev) =>
+        prev.map((p) => (p.id === postId ? { ...p, syncStatus: 'Tersinkron Cloud' } : p))
+      );
+    } catch {
+      setForumPosts((prev) =>
+        prev.map((p) => (p.id === postId ? { ...p, syncStatus: 'Lokal (Cek Rules Firestore)' } : p))
+      );
+    }
   };
 
   const handlePhotoUpload = async (e) => {
@@ -1113,7 +1242,6 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {/* Dropdown Pemilihan Bahasa */}
             <select
               aria-label="Pilih Bahasa"
               value={lang}
@@ -1215,7 +1343,6 @@ export default function App() {
         {/* BERANDA ALA HALODOC */}
         {activeNav === 'home' && (
           <>
-            {/* Quick Action Bar Ala Halodoc */}
             <section className="bg-white/95 rounded-3xl p-3.5 shadow-sm border border-rose-200/80 grid grid-cols-3 gap-2 text-center">
               <button
                 type="button"
@@ -1243,7 +1370,6 @@ export default function App() {
               </button>
             </section>
 
-            {/* Jadwal Aplikasi & Sertifikasi Alat */}
             <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
@@ -1406,7 +1532,7 @@ export default function App() {
               </div>
             </section>
 
-            {/* Pusat Video Teknis: Upload File oleh Admin & Putar/Download oleh User */}
+            {/* Pusat Video Teknis */}
             <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
@@ -1533,7 +1659,6 @@ export default function App() {
                 })}
               </div>
 
-              {/* Form Upload File Video Khusus Admin */}
               {isAdmin && (
                 <form onSubmit={handleSaveVideoGuide} className="pt-3 border-t border-rose-200/80 space-y-2 text-xs">
                   <p className="font-extrabold text-[#9e0b24]">
@@ -1623,7 +1748,6 @@ export default function App() {
               )}
             </section>
 
-            {/* Kartu Tanya Jawab & Gemini AI */}
             <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase text-[#c8102e]">
@@ -1918,21 +2042,31 @@ export default function App() {
           </div>
         )}
 
-        {/* FORUM TANYA JAWAB TERBUKA + GEMINI AI + LAMPIRAN DOKUMEN & FOTO */}
+        {/* FORUM TANYA JAWAB INTERAKTIF LINTAS DEVICE + GEMINI AI + LAMPIRAN DOKUMEN & FOTO */}
         {activeNav === 'forum' && (
           <div className="space-y-3.5">
             <div className="flex items-center justify-between gap-2 pt-1">
               <div>
                 <h2 className="text-lg font-extrabold text-slate-900">Forum Tanya Jawab &amp; AI</h2>
-                <p className="text-xs text-slate-600">Terbuka untuk semua user • Auto-jawab Gemini AI</p>
+                <p className="text-xs text-slate-600">Terbuka untuk semua user • Sync lintas device &amp; tab</p>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowAskModal(true)}
-                className="bg-[#c8102e] text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1"
-              >
-                <Plus className="w-3.5 h-3.5" /><span>Tanya</span>
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setForumSyncTick((n) => n + 1)}
+                  className="p-2 rounded-xl bg-white/95 border border-rose-200 text-[#c8102e]"
+                  title="Segarkan Pesan"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAskModal(true)}
+                  className="bg-[#c8102e] text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" /><span>Tanya</span>
+                </button>
+              </div>
             </div>
 
             <div className="flex items-center gap-2 overflow-x-auto pb-1">
@@ -1956,11 +2090,18 @@ export default function App() {
               const draftAtts = replyAttachments[fp.id] || [];
               return (
                 <div key={fp.id} className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-3">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="px-2.5 py-0.5 rounded-md bg-rose-100 text-[#9e0b24] font-extrabold text-[11px]">
-                      {fp.instrument}
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="px-2.5 py-0.5 rounded-md bg-rose-100 text-[#9e0b24] font-extrabold text-[11px] shrink-0">
+                        {fp.instrument}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold truncate">
+                        {fp.syncStatus || 'Aktif'}
+                      </span>
+                    </div>
+                    <span className="text-slate-400 text-[11px] truncate">
+                      {fp.createdLabel ? `${fp.createdLabel} • ` : ''}{fp.location}
                     </span>
-                    <span className="text-slate-400 text-[11px] truncate ml-2">{fp.location}</span>
                   </div>
 
                   <div>
@@ -1969,7 +2110,6 @@ export default function App() {
                     <p className="text-[11px] text-slate-400 mt-1.5">{fp.authorLine}</p>
                   </div>
 
-                  {/* Lampiran pada Pertanyaan */}
                   {fp.attachments?.length > 0 && (
                     <div className="flex flex-wrap gap-2">
                       {fp.attachments.map((att) => (
@@ -1986,7 +2126,6 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* Jawaban Otomatis Gemini AI */}
                   {fp.aiReply && (
                     <div className="rounded-2xl bg-rose-50/80 border border-rose-200 p-3 space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
@@ -2007,9 +2146,11 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* Balasan Semua User */}
                   {(fp.replies || []).length > 0 && (
                     <div className="space-y-2">
+                      <p className="text-[11px] font-bold text-slate-500">
+                        Balasan Diskusi ({(fp.replies || []).length})
+                      </p>
                       {(fp.replies || []).map((rep) => (
                         <div key={rep.id} className="rounded-2xl bg-slate-50 border border-rose-100 p-3 space-y-1">
                           <div className="flex items-center justify-between gap-2">
@@ -2062,7 +2203,6 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* Input Balasan Terbuka untuk Siapa Pun + Lampiran Dokumen & Foto */}
                   <div className="flex items-center gap-1.5">
                     <label
                       className="w-9 h-9 rounded-full bg-rose-50 hover:bg-rose-100 text-[#c8102e] flex items-center justify-center shrink-0 cursor-pointer border border-rose-200"
@@ -2089,6 +2229,12 @@ export default function App() {
                       type="text"
                       value={replyDrafts[fp.id] || ''}
                       onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [fp.id]: e.target.value }))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleSendReply(fp.id);
+                        }
+                      }}
                       placeholder={`Balas sebagai ${userProfile.fullName}...`}
                       className="flex-1 px-3.5 py-2 rounded-full border border-rose-200 bg-rose-50/50 text-xs"
                     />
@@ -2106,7 +2252,7 @@ export default function App() {
           </div>
         )}
 
-        {/* KELOLA KONTEN (PENGGANTI ADMIN/DB AGAR JELAS FUNGSINYA) */}
+        {/* KELOLA KONTEN */}
         {activeNav === 'admin' && !isAdmin && (
           <section className="bg-white/95 rounded-3xl p-5 shadow-sm border border-rose-200/80 space-y-3 text-center">
             <SlidersHorizontal className="w-7 h-7 text-[#c8102e] mx-auto" />
@@ -2513,7 +2659,7 @@ export default function App() {
         </div>
       )}
 
-      {/* Modal Masuk / Daftar Akun (Peran: Teknisi, Distributor Partner, ATLM, User Other) */}
+      {/* Modal Masuk / Daftar Akun */}
       {showAuthModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-3xl p-5 w-full max-w-md space-y-3">
