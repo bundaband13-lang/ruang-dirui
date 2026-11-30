@@ -212,21 +212,107 @@ export default function App() {
   const [askCategory, setAskCategory] = useState('Urinalysis');
   const [replyDrafts, setReplyDrafts] = useState({});
 
+  const [activeModuleMenu, setActiveModuleMenu] = useState(null);
+  const [moduleDocs, setModuleDocs] = useState([
+    {
+      id: 'mod-1',
+      menu: 'Klinik Mandiri & Error Code',
+      title: 'Cepat Atasi E-312 & Debubble FUS-3000P',
+      instrument: 'FUS-3000P',
+      desc: 'Cek Sheath Fluid, jalankan Debubble 2x, tunggu 3 menit, lalu Focus Calibration.',
+      fileName: 'SOP_Error_FUS-3000P.pdf',
+      fileUrl: ''
+    },
+    {
+      id: 'mod-2',
+      menu: 'Validasi & Catatan Klinis',
+      title: 'Panduan Verifikasi QC & Parameter Hematologi',
+      instrument: 'BCC-3900 / BF-6900',
+      desc: 'Langkah kontrol kualitas harian dan evaluasi hasil parameter darah.',
+      fileName: 'QC_Guide_Hematology.pdf',
+      fileUrl: ''
+    },
+    {
+      id: 'mod-3',
+      menu: 'Kit Proposal & Deck Produk',
+      title: 'Profil Solusi Instrumen DIRUI untuk RS & Lab',
+      instrument: 'CS-600B / FUS-3000P / BCC-3900',
+      desc: 'Ringkasan keunggulan operasional, throughput, dan efisiensi biaya tes.',
+      fileName: 'DIRUI_Solution_Deck.pdf',
+      fileUrl: ''
+    },
+    {
+      id: 'mod-4',
+      menu: 'Cek Kesiapan Pra-Instalasi',
+      title: 'Standar Ruangan, Daya, Air & Limbah Instrumen',
+      instrument: 'Semua Seri DIRUI',
+      desc: 'Acuan persiapan lokasi sebelum tim teknis melakukan instalasi & commissioning.',
+      fileName: 'PreInstall_Standard_DIRUI.pdf',
+      fileUrl: ''
+    },
+    {
+      id: 'mod-5',
+      menu: 'Tur Teknis & Kalibrasi Wilayah',
+      title: 'Agenda Kunjungan & Refreshment Operator Daerah',
+      instrument: 'Nasional',
+      desc: 'Jadwal pendampingan teknis dan kalibrasi berkala di wilayah mitra & RS.',
+      fileName: 'Jadwal_Tur_Teknis.pdf',
+      fileUrl: ''
+    }
+  ]);
+
+  const [editingModuleId, setEditingModuleId] = useState(null);
+  const [moduleForm, setModuleForm] = useState({
+    title: '',
+    instrument: '',
+    desc: '',
+    fileName: '',
+    fileUrl: ''
+  });
+
+  const [showBookingForm, setShowBookingForm] = useState(false);
+  const [bookingForm, setBookingForm] = useState({
+    facility: '',
+    city: '',
+    instrument: 'FUS-3000P',
+    serviceType: 'Training Operator',
+    preferredDate: ''
+  });
+  const [bookingList, setBookingList] = useState([
+    {
+      id: 'bk-1',
+      facility: 'Labkesda / RS Partner',
+      city: 'Bekasi, Jawa Barat',
+      instrument: 'FUS-3000P',
+      serviceType: 'Training Operator',
+      preferredDate: '2026-12-10',
+      status: 'Terjadwal'
+    }
+  ]);
+
+  const [preInstallChecks, setPreInstallChecks] = useState({
+    power: false,
+    grounding: false,
+    waterDrain: false,
+    roomTemp: false,
+    reagentReady: false
+  });
+
   const ADMIN_EMAILS = ['aziz@dirui.com.cn'];
 
-const isAdmin =
-  Boolean(currentUser) &&
-  ADMIN_EMAILS.includes((currentUser.email || '').trim().toLowerCase());
+  const isAdmin =
+    Boolean(currentUser) &&
+    ADMIN_EMAILS.includes((currentUser.email || '').trim().toLowerCase());
 
-const requireAdmin = () => {
-  if (!isAdmin) {
-    setAuthMode('login');
-    setShowAuthModal(true);
-    setAuthMsg('Hanya Aziz Subarkah (Service Manager) yang dapat mengubah data atau membuka Admin/DB.');
-    return false;
-  }
-  return true;
-};
+  const requireAdmin = () => {
+    if (!isAdmin) {
+      setAuthMode('login');
+      setShowAuthModal(true);
+      setAuthMsg('Hanya Aziz Subarkah (Service Manager) yang dapat mengubah data atau membuka Admin/DB.');
+      return false;
+    }
+    return true;
+  };
 
   useEffect(() => {
     let unsub = () => {};
@@ -239,14 +325,14 @@ const requireAdmin = () => {
           setAuthReady(true);
           return;
         }
-        const isAziz = user.email?.toLowerCase().includes('aziz');
-        const fallback = isAziz
+        const isOwner = ADMIN_EMAILS.includes((user.email || '').trim().toLowerCase());
+        const fallback = isOwner
           ? { ...MANAGER_PROFILE, email: user.email || '' }
           : { ...GUEST_PROFILE, fullName: user.email?.split('@')[0] || 'User DIRUI', role: 'Teknisi', email: user.email || '' };
         try {
           const snap = await getDoc(doc(db, 'users', user.uid));
           const merged = snap.exists()
-            ? { ...fallback, ...snap.data(), photoUpdatedAt: snap.data().photoUpdatedAt || Date.now() }
+            ? { ...fallback, ...snap.data(), role: isOwner ? 'Service Manager' : (snap.data().role === 'Service Manager' ? 'Teknisi' : (snap.data().role || 'Teknisi')), photoUpdatedAt: snap.data().photoUpdatedAt || Date.now() }
             : fallback;
           setUserProfile(merged);
           setProfileDraft(merged);
@@ -272,6 +358,8 @@ const requireAdmin = () => {
       unsubs.push(onSnapshot(collection(db, 'users'), (s) => { if (!s.empty) setUsersList(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
       unsubs.push(onSnapshot(collection(db, 'portal_forum'), (s) => { if (!s.empty) setForumPosts(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
       unsubs.push(onSnapshot(collection(db, 'portal_trainings'), (s) => { setTrainings(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
+      unsubs.push(onSnapshot(collection(db, 'portal_modules'), (s) => { if (!s.empty) setModuleDocs(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
+      unsubs.push(onSnapshot(collection(db, 'portal_bookings'), (s) => { if (!s.empty) setBookingList(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
     } catch {}
     return () => unsubs.forEach((u) => u());
   }, []);
@@ -281,9 +369,9 @@ const requireAdmin = () => {
 
   const handleUploadLogo = (e) => {
     if (!requireAdmin()) {
-    e.target.value = '';
-    return;
-  }
+      e.target.value = '';
+      return;
+    }
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
@@ -291,17 +379,14 @@ const requireAdmin = () => {
       const url = String(reader.result || '');
       setLogoSrc(url);
       try { localStorage.setItem(LOGO_KEY, url); } catch {}
-      if (currentUser) setDoc(doc(db, 'portal_settings', 'branding'), { logoUrl: url }, { merge: true }).catch(() => {});
+      setDoc(doc(db, 'portal_settings', 'branding'), { logoUrl: url }, { merge: true }).catch(() => {});
     };
     reader.readAsDataURL(file);
   };
 
   const handleCreateNewTable = (e) => {
-    if (!requireAdmin()) {
-    e.target.value = '';
-    return;
-  }
     e.preventDefault();
+    if (!requireAdmin()) return;
     if (!newTableTitle.trim()) return;
     const cols = newTableColsRaw.split(',').map((c) => c.trim()).filter(Boolean).map((name) => ({ name, type: 'Teks' }));
     const id = `tbl-${Date.now()}`;
@@ -316,23 +401,21 @@ const requireAdmin = () => {
     setSelectedSchemaId(id);
     setNewTableTitle('');
     setShowCreateTable(false);
-    if (currentUser) setDoc(doc(db, 'portal_schemas', id), nextSchema).catch(() => {});
+    setDoc(doc(db, 'portal_schemas', id), nextSchema).catch(() => {});
   };
 
   const handleAddColumn = (e) => {
-    if (!requireAdmin()) {
-    e.target.value = '';
-    return;
-  }
     e.preventDefault();
+    if (!requireAdmin()) return;
     if (!newColumnName.trim() || !activeSchema) return;
     const nextSchema = { ...activeSchema, columns: [...activeSchema.columns, { name: newColumnName.trim(), type: newColumnType }] };
     setSchemas((prev) => prev.map((s) => (s.id === activeSchema.id ? nextSchema : s)));
     setNewColumnName('');
-    if (currentUser) setDoc(doc(db, 'portal_schemas', activeSchema.id), nextSchema).catch(() => {});
+    setDoc(doc(db, 'portal_schemas', activeSchema.id), nextSchema).catch(() => {});
   };
 
   const openAddRecord = () => {
+    if (!requireAdmin()) return;
     setEditingRecordId(null);
     const init = {};
     (activeSchema?.columns || []).forEach((c) => { init[c.name] = ''; });
@@ -341,98 +424,78 @@ const requireAdmin = () => {
   };
 
   const openEditRecord = (rec) => {
+    if (!requireAdmin()) return;
     setEditingRecordId(rec.id);
     setRecordValues({ ...(rec.values || {}) });
     setShowRecordModal(true);
   };
 
   const handleSaveRecord = (e) => {
-    if (!requireAdmin()) {
-    e.target.value = '';
-    return;
-  }
     e.preventDefault();
+    if (!requireAdmin()) return;
     if (!activeSchema) return;
     if (editingRecordId) {
       setRecords((prev) => prev.map((r) => (r.id === editingRecordId ? { ...r, values: recordValues } : r)));
-      if (currentUser) updateDoc(doc(db, 'portal_records', editingRecordId), { values: recordValues }).catch(() => {});
+      updateDoc(doc(db, 'portal_records', editingRecordId), { values: recordValues }).catch(() => {});
     } else {
       const id = `rec-${Date.now()}`;
       const created = { id, schemaId: activeSchema.id, recordCode: id, values: recordValues };
       setRecords((prev) => [created, ...prev]);
-      if (currentUser) setDoc(doc(db, 'portal_records', id), created).catch(() => {});
+      setDoc(doc(db, 'portal_records', id), created).catch(() => {});
     }
     setShowRecordModal(false);
   };
 
   const handleDeleteRecord = (id) => {
-    if (!requireAdmin()) {
-    e.target.value = '';
-    return;
-  }
+    if (!requireAdmin()) return;
     setRecords((prev) => prev.filter((r) => r.id !== id));
-    if (currentUser) deleteDoc(doc(db, 'portal_records', id)).catch(() => {});
+    deleteDoc(doc(db, 'portal_records', id)).catch(() => {});
   };
 
   const handleDeleteSchema = (id) => {
-    if (!requireAdmin()) {
-    e.target.value = '';
-    return;
-  }
+    if (!requireAdmin()) return;
     if (schemas.length <= 1) return;
     const rest = schemas.filter((s) => s.id !== id);
     setSchemas(rest);
     if (selectedSchemaId === id) setSelectedSchemaId(rest[0].id);
-    if (currentUser) deleteDoc(doc(db, 'portal_schemas', id)).catch(() => {});
+    deleteDoc(doc(db, 'portal_schemas', id)).catch(() => {});
   };
 
   const openAddTool = () => {
-    if (!requireAdmin()) {
-    e.target.value = '';
-    return;
-  }
+    if (!requireAdmin()) return;
     setEditingToolId(null);
     setToolForm({ group: 'HEMATOLOGY', name: '', subtitle: '', throughput: '', docName: '' });
     setShowToolModal(true);
   };
 
   const openEditTool = (tool) => {
-    if (!requireAdmin()) {
-    e.target.value = '';
-    return;
-  }
+    if (!requireAdmin()) return;
     setEditingToolId(tool.id);
     setToolForm({ group: tool.group || 'HEMATOLOGY', name: tool.name || '', subtitle: tool.subtitle || '', throughput: tool.throughput || '', docName: tool.docName || '' });
     setShowToolModal(true);
   };
 
   const handleSaveTool = (e) => {
-    if (!requireAdmin()) {
-    e.target.value = '';
-    return;
-  }
     e.preventDefault();
+    if (!requireAdmin()) return;
     if (!toolForm.name.trim()) return;
     if (editingToolId) {
       const updated = { id: editingToolId, ...toolForm };
       setTools((prev) => prev.map((t) => (t.id === editingToolId ? updated : t)));
-      if (currentUser) setDoc(doc(db, 'portal_tools', editingToolId), updated).catch(() => {});
+      setDoc(doc(db, 'portal_tools', editingToolId), updated).catch(() => {});
     } else {
       const id = `tool-${Date.now()}`;
       const created = { id, ...toolForm };
       setTools((prev) => [created, ...prev]);
-      if (currentUser) setDoc(doc(db, 'portal_tools', id), created).catch(() => {});
+      setDoc(doc(db, 'portal_tools', id), created).catch(() => {});
     }
     setShowToolModal(false);
   };
 
   const handleDeleteTool = (id) => {
-    if (!requireAdmin()) {
-    e.target.value = '';
-    return;
-  }
+    if (!requireAdmin()) return;
     setTools((prev) => prev.filter((t) => t.id !== id));
-    if (currentUser) deleteDoc(doc(db, 'portal_tools', id)).catch(() => {});
+    deleteDoc(doc(db, 'portal_tools', id)).catch(() => {});
   };
 
   const handleCreateQuestion = (e) => {
@@ -454,21 +517,18 @@ const requireAdmin = () => {
     setAskTitle('');
     setAskBody('');
     setShowAskModal(false);
-    if (currentUser) setDoc(doc(db, 'portal_forum', post.id), post).catch(() => {});
+    setDoc(doc(db, 'portal_forum', post.id), post).catch(() => {});
   };
 
   const handleSendReply = (postId) => {
-    if (!requireAdmin()) {
-    e.target.value = '';
-    return;
-  }
+    if (!requireAdmin()) return;
     const text = (replyDrafts[postId] || '').trim();
     if (!text) return;
-    const name = currentUser ? userProfile.fullName : MANAGER_PROFILE.fullName;
-    const role = currentUser ? userProfile.role : MANAGER_PROFILE.role;
+    const name = userProfile.fullName || MANAGER_PROFILE.fullName;
+    const role = MANAGER_PROFILE.role;
     setForumPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, reply: text, managerName: name, managerRole: role } : p)));
     setReplyDrafts((prev) => ({ ...prev, [postId]: '' }));
-    if (currentUser) updateDoc(doc(db, 'portal_forum', postId), { reply: text, managerName: name, managerRole: role }).catch(() => {});
+    updateDoc(doc(db, 'portal_forum', postId), { reply: text, managerName: name, managerRole: role }).catch(() => {});
   };
 
   const handlePhotoUpload = async (e) => {
@@ -487,7 +547,18 @@ const requireAdmin = () => {
     e.preventDefault();
     setSavingProfile(true);
     const stamp = Date.now();
-    const payload = { ...profileDraft, photoUpdatedAt: stamp, email: currentUser?.email || profileDraft.email || '' };
+    const isOwner = ADMIN_EMAILS.includes((currentUser?.email || profileDraft.email || '').trim().toLowerCase());
+    const safeRole = isOwner
+      ? 'Service Manager'
+      : profileDraft.role === 'Service Manager'
+      ? 'Teknisi'
+      : profileDraft.role;
+    const payload = {
+      ...profileDraft,
+      role: safeRole,
+      photoUpdatedAt: stamp,
+      email: currentUser?.email || profileDraft.email || ''
+    };
     setUserProfile((prev) => ({ ...prev, ...payload }));
     setProfileDraft(payload);
     if (currentUser) {
@@ -513,11 +584,16 @@ const requireAdmin = () => {
         setShowAuthModal(false);
       } else {
         const cred = await createUserWithEmailAndPassword(auth, email, password);
-        const isAziz = email.toLowerCase().includes('aziz') || regName.toLowerCase().includes('aziz');
+        const isOwner = ADMIN_EMAILS.includes(email.trim().toLowerCase());
+        const safeRole = isOwner
+          ? 'Service Manager'
+          : regRole === 'Service Manager'
+          ? 'Teknisi'
+          : regRole;
         const nextProf = {
           ...GUEST_PROFILE,
           fullName: regName || 'User DIRUI',
-          role: isAziz ? 'Service Manager' : regRole,
+          role: safeRole,
           company: regCompany || 'PT DIRUI Indonesia',
           city: regCity || 'Bekasi, Jawa Barat',
           photoUpdatedAt: Date.now(),
@@ -557,7 +633,7 @@ const requireAdmin = () => {
             <div className="bg-white rounded-xl px-2.5 py-1 flex items-center shadow-sm">
               <img src={logoSrc} alt="DIRUI" onError={() => setLogoSrc(DEFAULT_BRAND_SVG)} className="h-6 w-auto object-contain" />
             </div>
-            <span className="text-xs font-semibold text-blue-100">Partner Hub</span>
+            <span className="text-xs font-semibold text-blue-100">Ruang DIRUI</span>
           </div>
           <div className="flex items-center gap-1.5">
             <button onClick={handleShare} className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center" title="Bagikan Link">
@@ -612,42 +688,361 @@ const requireAdmin = () => {
               </div>
             )}
 
-            <button onClick={() => { setActiveNav('admin'); setAdminSubTab('training_cms'); }} className="w-full text-left bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-2xl bg-slate-100 text-[#0e224d] flex items-center justify-center shrink-0"><GraduationCap className="w-6 h-6" /></div>
-                <div>
-                  <h2 className="text-sm font-extrabold text-slate-900">Training customer</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">Ajukan verifikasi Application Specialist untuk mulai</p>
+            <section className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-2xl bg-blue-50 text-[#0e224d] flex items-center justify-center shrink-0">
+                    <GraduationCap className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-extrabold text-slate-900">Jadwal Aplikasi &amp; Sertifikasi Alat</h2>
+                    <p className="text-xs text-slate-500">Ajukan training operator, kalibrasi, atau kunjungan teknis DIRUI</p>
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setShowBookingForm((v) => !v)}
+                  className="px-3 py-2 rounded-xl bg-[#0e224d] text-white text-xs font-bold shrink-0"
+                >
+                  {showBookingForm ? 'Tutup' : 'Ajukan'}
+                </button>
               </div>
-              <span className="text-slate-400 text-lg font-bold">&rsaquo;</span>
-            </button>
+
+              {showBookingForm && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!bookingForm.facility.trim()) return;
+                    const item = {
+                      id: `bk-${Date.now()}`,
+                      ...bookingForm,
+                      facility: bookingForm.facility.trim(),
+                      city: bookingForm.city.trim() || userProfile.city || 'Indonesia',
+                      status: 'Menunggu Konfirmasi'
+                    };
+                    setBookingList((prev) => [item, ...prev]);
+                    setDoc(doc(db, 'portal_bookings', item.id), item).catch(() => {});
+                    setBookingForm({
+                      facility: '',
+                      city: '',
+                      instrument: 'FUS-3000P',
+                      serviceType: 'Training Operator',
+                      preferredDate: ''
+                    });
+                    setShowBookingForm(false);
+                  }}
+                  className="pt-2 border-t border-slate-100 space-y-2 text-xs"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Nama RS / Lab / Klinik / Partner"
+                    value={bookingForm.facility}
+                    onChange={(e) => setBookingForm({ ...bookingForm, facility: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border bg-slate-50"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      placeholder="Kota / Provinsi"
+                      value={bookingForm.city}
+                      onChange={(e) => setBookingForm({ ...bookingForm, city: e.target.value })}
+                      className="px-3 py-2 rounded-xl border bg-slate-50"
+                    />
+                    <input
+                      type="date"
+                      value={bookingForm.preferredDate}
+                      onChange={(e) => setBookingForm({ ...bookingForm, preferredDate: e.target.value })}
+                      className="px-3 py-2 rounded-xl border bg-slate-50"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      value={bookingForm.instrument}
+                      onChange={(e) => setBookingForm({ ...bookingForm, instrument: e.target.value })}
+                      className="px-3 py-2 rounded-xl border bg-white font-semibold"
+                    >
+                      <option value="FUS-3000P">FUS-3000P</option>
+                      <option value="BCC-3900">BCC-3900</option>
+                      <option value="BF-6900 / BF-7200">BF-6900 / BF-7200</option>
+                      <option value="CS-600B / CS-1200">CS-600B / CS-1200</option>
+                      <option value="DR-7000D">DR-7000D</option>
+                      <option value="HC-300">HC-300</option>
+                    </select>
+                    <select
+                      value={bookingForm.serviceType}
+                      onChange={(e) => setBookingForm({ ...bookingForm, serviceType: e.target.value })}
+                      className="px-3 py-2 rounded-xl border bg-white font-semibold"
+                    >
+                      <option value="Training Operator">Training Operator</option>
+                      <option value="Kunjungan Aplikasi">Kunjungan Aplikasi</option>
+                      <option value="Cek / Kalibrasi Alat">Cek / Kalibrasi Alat</option>
+                    </select>
+                  </div>
+                  <button type="submit" className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">
+                    Kirim Permintaan Jadwal
+                  </button>
+                </form>
+              )}
+
+              <div className="space-y-1.5 text-xs">
+                {bookingList.slice(0, 3).map((bk) => (
+                  <div key={bk.id} className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-slate-50 border border-slate-200/70">
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-800 truncate">{bk.facility} &bull; {bk.instrument}</p>
+                      <p className="text-[11px] text-slate-500">{bk.serviceType} &bull; {bk.city} {bk.preferredDate ? `(${bk.preferredDate})` : ''}</p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[#0e224d] text-[10px] font-extrabold shrink-0">
+                      {bk.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
 
             <section className="space-y-2.5">
               <div className="flex items-center justify-between px-1">
-                <span className="text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">MENU LAIN</span>
+                <span className="text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">LAYANAN &amp; MODUL DIRUI</span>
                 <button onClick={() => { setActiveNav('admin'); setAdminSubTab('db_manual'); }} className="text-xs font-bold text-[#c8102e] hover:underline">+ Database Manual &amp; CMS</button>
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 {[
-                  { label: 'Fitur alat', badge: tools.length, icon: FlaskConical, action: () => setActiveNav('catalog') },
-                  { label: 'Belajar', badge: 2, icon: BookOpen, action: () => setHomeInfoBanner('Modul pembelajaran teknis & SOP DIRUI tersedia di menu Katalog/Admin.') },
-                  { label: 'Artikel klinis', badge: 1, icon: FileText, action: () => setHomeInfoBanner('Catatan aplikasi klinis hematologi, kimia klinik & urinalisis DIRUI.') },
-                  { label: 'Presentasi', badge: 1, icon: Presentation, action: () => setHomeInfoBanner('Deck presentasi produk & validasi analitik siap digunakan.') },
-                  { label: 'Layout Lab', badge: 20, icon: LayoutGrid, action: () => setHomeInfoBanner('20 template layout laboratorium & instalasi instrumen DIRUI.') },
-                  { label: 'Layar Event', badge: 1, icon: Calendar, action: () => setHomeInfoBanner('Agenda pelatihan & koordinasi teknis nasional DIRUI Indonesia.') }
+                  { label: 'Klinik Mandiri & Error Code', badge: moduleDocs.filter((m) => m.menu === 'Klinik Mandiri & Error Code').length, icon: BookOpen, action: () => setActiveModuleMenu('Klinik Mandiri & Error Code') },
+                  { label: 'Validasi & Catatan Klinis', badge: moduleDocs.filter((m) => m.menu === 'Validasi & Catatan Klinis').length, icon: FileText, action: () => setActiveModuleMenu('Validasi & Catatan Klinis') },
+                  { label: 'Kit Proposal & Deck Produk', badge: moduleDocs.filter((m) => m.menu === 'Kit Proposal & Deck Produk').length, icon: Presentation, action: () => setActiveModuleMenu('Kit Proposal & Deck Produk') },
+                  { label: 'Cek Kesiapan Pra-Instalasi', badge: moduleDocs.filter((m) => m.menu === 'Cek Kesiapan Pra-Instalasi').length, icon: LayoutGrid, action: () => setActiveModuleMenu('Cek Kesiapan Pra-Instalasi') },
+                  { label: 'Tur Teknis & Kalibrasi Wilayah', badge: moduleDocs.filter((m) => m.menu === 'Tur Teknis & Kalibrasi Wilayah').length, icon: Calendar, action: () => setActiveModuleMenu('Tur Teknis & Kalibrasi Wilayah') },
+                  { label: 'Katalog & Beban Tes Alat', badge: tools.length, icon: FlaskConical, action: () => setActiveNav('catalog') }
                 ].map((tile) => {
                   const Icon = tile.icon;
                   return (
-                    <button key={tile.label} onClick={tile.action} className="relative bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex flex-col items-center justify-center gap-2.5">
+                    <button key={tile.label} onClick={tile.action} className="relative bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 flex items-center gap-3 text-left">
                       <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-[#e61938] text-white text-[10px] font-extrabold flex items-center justify-center">{tile.badge}</span>
-                      <Icon className="w-6 h-6 text-[#0e224d]" />
-                      <span className="text-xs font-bold text-slate-800 text-center">{tile.label}</span>
+                      <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#0e224d] flex items-center justify-center shrink-0">
+                        <Icon className="w-5 h-5" />
+                      </div>
+                      <span className="text-xs font-extrabold text-slate-800 leading-snug">{tile.label}</span>
                     </button>
                   );
                 })}
               </div>
             </section>
+
+            {activeModuleMenu && (
+              <section className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[10px] font-extrabold uppercase text-[#c8102e]">MODUL RUANG DIRUI</span>
+                    <h3 className="text-base font-extrabold text-slate-900">{activeModuleMenu}</h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveModuleMenu(null);
+                      setEditingModuleId(null);
+                      setModuleForm({ title: '', instrument: '', desc: '', fileName: '', fileUrl: '' });
+                    }}
+                    className="p-1.5 rounded-xl bg-slate-100 text-slate-600"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {activeModuleMenu === 'Cek Kesiapan Pra-Instalasi' && (
+                  <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                    <div className="flex items-center justify-between font-bold text-[#0e224d]">
+                      <span>Checklist Kesiapan Lokasi Pelanggan</span>
+                      <span>
+                        {Object.values(preInstallChecks).filter(Boolean).length} / {Object.keys(preInstallChecks).length} Siap
+                      </span>
+                    </div>
+                    {[
+                      ['power', 'Daya listrik stabil & sesuai kebutuhan instrumen'],
+                      ['grounding', 'Jalur grounding / arde terpasang & terukur aman'],
+                      ['waterDrain', 'Akses air bersih & pembuangan limbah / drainase tersedia'],
+                      ['roomTemp', 'Suhu & kelembaban ruang lab terkontrol, jauh dari sinar matahari langsung'],
+                      ['reagentReady', 'Meja kerja kokoh & reagen / consumable utama siap']
+                    ].map(([key, label]) => (
+                      <label key={key} className="flex items-center gap-2 cursor-pointer text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(preInstallChecks[key])}
+                          onChange={(e) => setPreInstallChecks((prev) => ({ ...prev, [key]: e.target.checked }))}
+                          className="rounded"
+                        />
+                        <span>{label}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+
+                <div className="space-y-2.5 text-xs">
+                  {moduleDocs
+                    .filter(
+                      (m) =>
+                        m.menu === activeModuleMenu &&
+                        (!q ||
+                          m.title?.toLowerCase().includes(q) ||
+                          m.instrument?.toLowerCase().includes(q) ||
+                          m.desc?.toLowerCase().includes(q))
+                    )
+                    .map((item) => (
+                      <div key={item.id} className="p-3 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className="inline-block px-2 py-0.5 rounded bg-blue-50 text-[#0e224d] text-[10px] font-extrabold mb-1">
+                              {item.instrument}
+                            </span>
+                            <h4 className="font-extrabold text-slate-900">{item.title}</h4>
+                          </div>
+                          {isAdmin && (
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!requireAdmin()) return;
+                                  setEditingModuleId(item.id);
+                                  setModuleForm({
+                                    title: item.title || '',
+                                    instrument: item.instrument || '',
+                                    desc: item.desc || '',
+                                    fileName: item.fileName || '',
+                                    fileUrl: item.fileUrl || ''
+                                  });
+                                }}
+                                className="px-2 py-1 rounded-lg bg-white border border-slate-200 font-bold"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!requireAdmin()) return;
+                                  setModuleDocs((prev) => prev.filter((m) => m.id !== item.id));
+                                  deleteDoc(doc(db, 'portal_modules', item.id)).catch(() => {});
+                                }}
+                                className="p-1.5 rounded-lg bg-rose-50 text-[#c8102e]"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                        {item.desc && <p className="text-slate-600">{item.desc}</p>}
+                        <div className="flex items-center justify-between pt-1">
+                          <span className="text-[11px] text-slate-400 truncate">{item.fileName || 'Catatan teks teknis'}</span>
+                          {item.fileUrl && (
+                            <a
+                              href={item.fileUrl}
+                              download={item.fileName || `${item.title}.pdf`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="px-2.5 py-1 rounded-lg bg-[#0e224d] text-white font-bold text-[11px] shrink-0"
+                            >
+                              Buka / Unduh
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                </div>
+
+                {isAdmin && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!requireAdmin() || !moduleForm.title.trim()) return;
+                      const id = editingModuleId || `mod-${Date.now()}`;
+                      const payload = {
+                        id,
+                        menu: activeModuleMenu,
+                        title: moduleForm.title.trim(),
+                        instrument: moduleForm.instrument.trim() || 'DIRUI',
+                        desc: moduleForm.desc.trim(),
+                        fileName: moduleForm.fileName.trim(),
+                        fileUrl: moduleForm.fileUrl || ''
+                      };
+                      setModuleDocs((prev) =>
+                        editingModuleId ? prev.map((m) => (m.id === id ? payload : m)) : [payload, ...prev]
+                      );
+                      setDoc(doc(db, 'portal_modules', id), payload, { merge: true }).catch(() => {});
+                      setEditingModuleId(null);
+                      setModuleForm({ title: '', instrument: '', desc: '', fileName: '', fileUrl: '' });
+                    }}
+                    className="pt-3 border-t border-slate-200 space-y-2 text-xs"
+                  >
+                    <p className="font-extrabold text-[#0e224d]">
+                      {editingModuleId ? `Edit Dokumen (${activeModuleMenu})` : `+ Upload / Tambah ke ${activeModuleMenu}`}
+                    </p>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Judul Dokumen / Materi / Jadwal"
+                      value={moduleForm.title}
+                      onChange={(e) => setModuleForm({ ...moduleForm, title: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border bg-white"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Seri Alat / Wilayah (mis. FUS-3000P, BCC-3900, Sulawesi)"
+                      value={moduleForm.instrument}
+                      onChange={(e) => setModuleForm({ ...moduleForm, instrument: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border bg-white"
+                    />
+                    <textarea
+                      rows={2}
+                      placeholder="Ringkasan panduan / catatan / jadwal..."
+                      value={moduleForm.desc}
+                      onChange={(e) => setModuleForm({ ...moduleForm, desc: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border bg-white"
+                    />
+                    <label className="w-full px-3 py-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                      <Upload className="w-4 h-4 text-[#c8102e]" />
+                      <span className="truncate">{moduleForm.fileName || 'Pilih File (PDF / PPT / Gambar)'}</span>
+                      <input
+                        type="file"
+                        accept=".pdf,.ppt,.pptx,.doc,.docx,image/*"
+                        onChange={(e) => {
+                          if (!requireAdmin()) {
+                            e.target.value = '';
+                            return;
+                          }
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const reader = new FileReader();
+                          reader.onload = () => {
+                            setModuleForm((prev) => ({
+                              ...prev,
+                              fileName: file.name,
+                              fileUrl: String(reader.result || '')
+                            }));
+                          };
+                          reader.readAsDataURL(file);
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+                    <div className="flex gap-2">
+                      <button type="submit" className="flex-1 py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">
+                        {editingModuleId ? 'Simpan Perubahan' : 'Upload & Publikasikan'}
+                      </button>
+                      {editingModuleId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingModuleId(null);
+                            setModuleForm({ title: '', instrument: '', desc: '', fileName: '', fileUrl: '' });
+                          }}
+                          className="px-3 py-2.5 rounded-xl bg-slate-100 font-bold"
+                        >
+                          Batal
+                        </button>
+                      )}
+                    </div>
+                  </form>
+                )}
+              </section>
+            )}
 
             <section className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
               <div className="flex items-center justify-between">
@@ -670,11 +1065,11 @@ const requireAdmin = () => {
             </section>
 
             <section className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-2">
-              <span className="inline-block text-[10px] font-extrabold uppercase text-[#c8102e]">FORUM TANYA</span>
-              <h3 className="text-base font-extrabold text-slate-900">Ada pertanyaan?</h3>
-              <p className="text-xs text-slate-500">Soal alat atau kasus lapangan DIRUI</p>
+              <span className="inline-block text-[10px] font-extrabold uppercase text-[#c8102e]">KONSULTASI SERVICE MANAGER</span>
+              <h3 className="text-base font-extrabold text-slate-900">Kendala alat atau kasus di lab?</h3>
+              <p className="text-xs text-slate-500">Diskusikan langsung dengan tim &amp; Service Manager DIRUI</p>
               <div className="flex items-center justify-between pt-1 text-xs">
-                <button onClick={() => setActiveNav('forum')} className="font-extrabold text-[#c8102e]">Tanya &rarr;</button>
+                <button onClick={() => setActiveNav('forum')} className="font-extrabold text-[#c8102e]">Buka Diskusi &rarr;</button>
                 <span className="text-slate-400">Service Manager: {MANAGER_PROFILE.fullName}</span>
               </div>
             </section>
@@ -766,33 +1161,35 @@ const requireAdmin = () => {
             ))}
           </div>
         )}
-{activeNav === 'admin' && !isAdmin && (
-  <section className="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 space-y-3 text-center">
-    <h2 className="text-base font-extrabold text-slate-900">Akses Khusus Administrator</h2>
-    <p className="text-xs text-slate-500">
-      Halaman Admin &amp; Database Manual hanya dapat diakses oleh <strong>Aziz Subarkah</strong> (Service Manager).
-    </p>
-    <button
-      type="button"
-      onClick={() => {
-        setAuthMode('login');
-        setShowAuthModal(true);
-      }}
-      className="px-4 py-2 rounded-xl bg-[#0e224d] text-white text-xs font-bold"
-    >
-      Masuk Akun Admin
-    </button>
-  </section>
-)}
+
+        {activeNav === 'admin' && !isAdmin && (
+          <section className="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 space-y-3 text-center">
+            <h2 className="text-base font-extrabold text-slate-900">Akses Khusus Administrator</h2>
+            <p className="text-xs text-slate-500">
+              Halaman Admin &amp; Database Manual hanya dapat diakses oleh <strong>Aziz Subarkah</strong> (Service Manager).
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('login');
+                setShowAuthModal(true);
+              }}
+              className="px-4 py-2 rounded-xl bg-[#0e224d] text-white text-xs font-bold"
+            >
+              Masuk Akun Admin
+            </button>
+          </section>
+        )}
+
         {activeNav === 'admin' && isAdmin && (
-                    <>
+          <>
             <section className="bg-gradient-to-br from-[#0e224d] via-[#132d66] to-[#0b1b3d] text-white rounded-3xl p-4 shadow-md space-y-3.5">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#e61938] text-[10px] font-extrabold uppercase mb-1.5">
-                    {isAdmin ? 'SUPER ADMIN • SERVICE MANAGER' : 'DATABASE & CMS STUDIO'}
+                    SUPER ADMIN • SERVICE MANAGER
                   </span>
-                  <h2 className="text-base font-extrabold">{currentUser ? userProfile.fullName : MANAGER_PROFILE.fullName} &ndash; Database &amp; CMS Studio</h2>
+                  <h2 className="text-base font-extrabold">{userProfile.fullName} &ndash; Database &amp; CMS Studio</h2>
                   <p className="text-xs text-blue-100/90 mt-0.5">Buat tabel manual, tambah/edit data, &amp; ganti logo DIRUI</p>
                 </div>
                 <Database className="w-5 h-5 text-amber-300 shrink-0" />
@@ -816,7 +1213,7 @@ const requireAdmin = () => {
                 { id: 'db_manual', label: 'Database Manual', icon: Database },
                 { id: 'katalog_cms', label: 'Katalog Alat', icon: FlaskConical },
                 { id: 'users_cms', label: `Users (${usersList.length})`, icon: User },
-                { id: 'training_cms', label: `Training (${trainings.length})`, icon: ShieldCheck },
+                { id: 'training_cms', label: `Booking (${bookingList.length})`, icon: ShieldCheck },
                 { id: 'berita_cms', label: 'Berita/SOP', icon: FolderOpen }
               ].map((tab) => {
                 const Icon = tab.icon;
@@ -880,29 +1277,30 @@ const requireAdmin = () => {
                     </div>
 
                     <form onSubmit={handleAddColumn} className="rounded-2xl border border-slate-200 bg-slate-50 p-3 space-y-2">
-  <div className="grid grid-cols-5 gap-2">
-    <input
-      type="text"
-      placeholder="Nama Kolom Baru"
-      value={newColumnName}
-      onChange={(e) => setNewColumnName(e.target.value)}
-      className="col-span-3 px-3 py-2 rounded-xl border bg-white text-xs"
-    />
-    <select
-      value={newColumnType}
-      onChange={(e) => setNewColumnType(e.target.value)}
-      className="col-span-2 px-2.5 py-2 rounded-xl border bg-white text-xs font-semibold"
-    >
-      <option value="Teks">Teks</option>
-      <option value="Angka">Angka</option>
-      <option value="Tanggal">Tanggal</option>
-    </select>
-  </div>
-  <button type="submit" className="w-full py-2 rounded-xl bg-[#0e224d] text-white text-xs font-bold">
-    Simpan Kolom Baru
-  </button>
-</form>
-<div className="space-y-2.5">
+                      <div className="grid grid-cols-5 gap-2">
+                        <input
+                          type="text"
+                          placeholder="Nama Kolom Baru"
+                          value={newColumnName}
+                          onChange={(e) => setNewColumnName(e.target.value)}
+                          className="col-span-3 px-3 py-2 rounded-xl border bg-white text-xs"
+                        />
+                        <select
+                          value={newColumnType}
+                          onChange={(e) => setNewColumnType(e.target.value)}
+                          className="col-span-2 px-2.5 py-2 rounded-xl border bg-white text-xs font-semibold"
+                        >
+                          <option value="Teks">Teks</option>
+                          <option value="Angka">Angka</option>
+                          <option value="Tanggal">Tanggal</option>
+                        </select>
+                      </div>
+                      <button type="submit" className="w-full py-2 rounded-xl bg-[#0e224d] text-white text-xs font-bold">
+                        Simpan Kolom Baru
+                      </button>
+                    </form>
+
+                    <div className="space-y-2.5">
                       {filteredRecords.map((rec) => (
                         <div key={rec.id} className="rounded-2xl border border-slate-200 p-3.5 bg-white space-y-2">
                           <div className="flex items-center justify-between">
@@ -951,16 +1349,34 @@ const requireAdmin = () => {
             )}
 
             {adminSubTab === 'training_cms' && (
-              <section className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200 text-xs">
-                <h3 className="text-sm font-extrabold mb-1">Training Customer</h3>
-                <p className="text-slate-500">Total pengajuan tercatat: {trainings.length}</p>
+              <section className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200 space-y-2 text-xs">
+                <h3 className="text-sm font-extrabold">Permintaan Jadwal &amp; Training ({bookingList.length})</h3>
+                {bookingList.map((bk) => (
+                  <div key={bk.id} className="p-3 rounded-2xl border border-slate-200 flex items-center justify-between gap-2">
+                    <div>
+                      <p className="font-bold text-slate-900">{bk.facility} &bull; {bk.instrument}</p>
+                      <p className="text-slate-500">{bk.serviceType} &bull; {bk.city} {bk.preferredDate ? `(${bk.preferredDate})` : ''}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextStatus = bk.status === 'Terjadwal' ? 'Selesai' : 'Terjadwal';
+                        setBookingList((prev) => prev.map((x) => (x.id === bk.id ? { ...x, status: nextStatus } : x)));
+                        updateDoc(doc(db, 'portal_bookings', bk.id), { status: nextStatus }).catch(() => {});
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-blue-50 text-[#0e224d] font-bold shrink-0"
+                    >
+                      {bk.status}
+                    </button>
+                  </div>
+                ))}
               </section>
             )}
 
             {adminSubTab === 'berita_cms' && (
               <section className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200 text-xs">
                 <h3 className="text-sm font-extrabold mb-1">Berita &amp; SOP Teknis</h3>
-                <p className="text-slate-600">SOP instalasi, kalibrasi, dan troubleshooting DIRUI IVD.</p>
+                <p className="text-slate-600">SOP instalasi, kalibrasi, dan troubleshooting DIRUI IVD ({trainings.length + moduleDocs.length} materi aktif).</p>
               </section>
             )}
           </>
@@ -987,7 +1403,7 @@ const requireAdmin = () => {
                 <input type="text" required placeholder="Nama Lengkap" value={profileDraft.fullName} onChange={(e) => setProfileDraft({ ...profileDraft, fullName: e.target.value })} className="px-3 py-2 rounded-xl border" />
                 <select value={profileDraft.role} onChange={(e) => setProfileDraft({ ...profileDraft, role: e.target.value })} className="px-3 py-2 rounded-xl border bg-white">
                   <option value="Publik">Publik</option>
-                  <option value="Service Manager">Service Manager</option>
+                  {isAdmin && <option value="Service Manager">Service Manager</option>}
                   <option value="Teknisi">Teknisi</option>
                   <option value="Application Specialist">Application Specialist</option>
                   <option value="Distributor Partner">Distributor Partner</option>
@@ -1102,7 +1518,6 @@ const requireAdmin = () => {
                     <option value="Teknisi">Teknisi</option>
                     <option value="Application Specialist">Application Specialist</option>
                     <option value="Distributor Partner">Distributor Partner</option>
-                    <option value="Service Manager">Service Manager</option>
                   </select>
                 </>
               )}
