@@ -280,6 +280,10 @@ const requireAdmin = () => {
   const activeRecords = records.filter((r) => r.schemaId === activeSchema?.id);
 
   const handleUploadLogo = (e) => {
+    if (!requireAdmin()) {
+    e.target.value = '';
+    return;
+  }
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
@@ -293,6 +297,10 @@ const requireAdmin = () => {
   };
 
   const handleCreateNewTable = (e) => {
+    if (!requireAdmin()) {
+    e.target.value = '';
+    return;
+  }
     e.preventDefault();
     if (!newTableTitle.trim()) return;
     const cols = newTableColsRaw.split(',').map((c) => c.trim()).filter(Boolean).map((name) => ({ name, type: 'Teks' }));
@@ -312,6 +320,10 @@ const requireAdmin = () => {
   };
 
   const handleAddColumn = (e) => {
+    if (!requireAdmin()) {
+    e.target.value = '';
+    return;
+  }
     e.preventDefault();
     if (!newColumnName.trim() || !activeSchema) return;
     const nextSchema = { ...activeSchema, columns: [...activeSchema.columns, { name: newColumnName.trim(), type: newColumnType }] };
@@ -335,6 +347,10 @@ const requireAdmin = () => {
   };
 
   const handleSaveRecord = (e) => {
+    if (!requireAdmin()) {
+    e.target.value = '';
+    return;
+  }
     e.preventDefault();
     if (!activeSchema) return;
     if (editingRecordId) {
@@ -350,11 +366,19 @@ const requireAdmin = () => {
   };
 
   const handleDeleteRecord = (id) => {
+    if (!requireAdmin()) {
+    e.target.value = '';
+    return;
+  }
     setRecords((prev) => prev.filter((r) => r.id !== id));
     if (currentUser) deleteDoc(doc(db, 'portal_records', id)).catch(() => {});
   };
 
   const handleDeleteSchema = (id) => {
+    if (!requireAdmin()) {
+    e.target.value = '';
+    return;
+  }
     if (schemas.length <= 1) return;
     const rest = schemas.filter((s) => s.id !== id);
     setSchemas(rest);
@@ -363,18 +387,30 @@ const requireAdmin = () => {
   };
 
   const openAddTool = () => {
+    if (!requireAdmin()) {
+    e.target.value = '';
+    return;
+  }
     setEditingToolId(null);
     setToolForm({ group: 'HEMATOLOGY', name: '', subtitle: '', throughput: '', docName: '' });
     setShowToolModal(true);
   };
 
   const openEditTool = (tool) => {
+    if (!requireAdmin()) {
+    e.target.value = '';
+    return;
+  }
     setEditingToolId(tool.id);
     setToolForm({ group: tool.group || 'HEMATOLOGY', name: tool.name || '', subtitle: tool.subtitle || '', throughput: tool.throughput || '', docName: tool.docName || '' });
     setShowToolModal(true);
   };
 
   const handleSaveTool = (e) => {
+    if (!requireAdmin()) {
+    e.target.value = '';
+    return;
+  }
     e.preventDefault();
     if (!toolForm.name.trim()) return;
     if (editingToolId) {
@@ -391,6 +427,10 @@ const requireAdmin = () => {
   };
 
   const handleDeleteTool = (id) => {
+    if (!requireAdmin()) {
+    e.target.value = '';
+    return;
+  }
     setTools((prev) => prev.filter((t) => t.id !== id));
     if (currentUser) deleteDoc(doc(db, 'portal_tools', id)).catch(() => {});
   };
@@ -722,9 +762,26 @@ const requireAdmin = () => {
             ))}
           </div>
         )}
-
-        {activeNav === 'admin' && (
-          <>
+{activeNav === 'admin' && !isAdmin && (
+  <section className="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 space-y-3 text-center">
+    <h2 className="text-base font-extrabold text-slate-900">Akses Khusus Administrator</h2>
+    <p className="text-xs text-slate-500">
+      Halaman Admin &amp; Database Manual hanya dapat diakses oleh <strong>Aziz Subarkah</strong> (Service Manager).
+    </p>
+    <button
+      type="button"
+      onClick={() => {
+        setAuthMode('login');
+        setShowAuthModal(true);
+      }}
+      className="px-4 py-2 rounded-xl bg-[#0e224d] text-white text-xs font-bold"
+    >
+      Masuk Akun Admin
+    </button>
+  </section>
+)}
+        {activeNav === 'admin' && isAdmin && (
+                    <>
             <section className="bg-gradient-to-br from-[#0e224d] via-[#132d66] to-[#0b1b3d] text-white rounded-3xl p-4 shadow-md space-y-3.5">
               <div className="flex items-start justify-between gap-3">
                 <div>
