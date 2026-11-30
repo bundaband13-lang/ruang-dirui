@@ -40,7 +40,7 @@ const UI_TEXT = {
     serviceManagerLabel: 'Service Manager',
     cloudSync: 'Cloud Sync Aktif',
     publicMode: 'Mode Publik',
-    searchPlaceholder: 'Cari alat, spesifikasi, artikel, populasi, atau berita DIRUI...',
+    searchPlaceholder: 'Cari alat, RS/Lab, kota, kategori, atau berita DIRUI...',
     mainMenuTitle: 'MENU UTAMA DIRUI ASSISTANT',
     dbCmsLink: '+ Database Manual & CMS',
     menus: {
@@ -58,7 +58,7 @@ const UI_TEXT = {
       profile: 'Profil'
     },
     popTitle: 'Peta Populasi DIRUI',
-    popSub: 'Sebaran unit instrumen berdasarkan data instalasi & wilayah',
+    popSub: 'Sebaran unit instrumen berdasarkan database SN List & instalasi',
     installTitle: 'Real-Time Installation Tracker',
     installSub: 'Progres instalasi & commissioning berjalan',
     videoTitle: 'Panduan Video Teknis DIRUI',
@@ -75,7 +75,7 @@ const UI_TEXT = {
     serviceManagerLabel: 'Service Manager',
     cloudSync: 'Cloud Sync Active',
     publicMode: 'Public Mode',
-    searchPlaceholder: 'Search instruments, specs, articles, population, or DIRUI news...',
+    searchPlaceholder: 'Search instruments, hospitals/labs, cities, categories, or DIRUI news...',
     mainMenuTitle: 'DIRUI ASSISTANT MAIN MENU',
     dbCmsLink: '+ Manual DB & CMS',
     menus: {
@@ -93,7 +93,7 @@ const UI_TEXT = {
       profile: 'Profile'
     },
     popTitle: 'DIRUI Population Map',
-    popSub: 'Instrument distribution based on installation & regional data',
+    popSub: 'Instrument distribution based on SN List & installation database',
     installTitle: 'Real-Time Installation Tracker',
     installSub: 'Live installation & commissioning progress',
     videoTitle: 'DIRUI Technical Video Guides',
@@ -110,7 +110,7 @@ const UI_TEXT = {
     serviceManagerLabel: '服务经理',
     cloudSync: '云同步已开启',
     publicMode: '公开模式',
-    searchPlaceholder: '搜索仪器、规格、临床文章、装机分布或迪瑞新闻...',
+    searchPlaceholder: '搜索仪器、医院/实验室、城市、类别或迪瑞新闻...',
     mainMenuTitle: 'DIRUI ASSISTANT 主菜单',
     dbCmsLink: '+ 手动数据库与 CMS',
     menus: {
@@ -128,7 +128,7 @@ const UI_TEXT = {
       profile: '个人资料'
     },
     popTitle: 'DIRUI 装机分布地图',
-    popSub: '基于安装记录与区域的仪器分布情况',
+    popSub: '基于 SN List 与安装数据库的仪器分布情况',
     installTitle: '实时安装进度追踪',
     installSub: '正在进行的安装与调试进度',
     videoTitle: 'DIRUI 技术视频指南',
@@ -175,12 +175,14 @@ const INITIAL_SCHEMAS = [
   {
     id: 'log_instalasi_rs',
     collectionName: 'install_logs',
-    tableName: 'Log Instalasi & Lokasi RS',
-    description: 'Catatan instalasi, commissioning, dan lokasi RS/Lab partner DIRUI',
+    tableName: 'Log Instalasi & Populasi RS',
+    description: 'Database populasi instrumen DIRUI Indonesia (SN List) & log instalasi RS/Lab',
     columns: [
       { name: 'Rumah Sakit / Lab', type: 'Teks' },
       { name: 'Tipe Alat', type: 'Teks' },
+      { name: 'Kategori', type: 'Teks' },
       { name: 'Kota / Provinsi', type: 'Teks' },
+      { name: 'Distributor', type: 'Teks' },
       { name: 'Status', type: 'Teks' }
     ]
   },
@@ -198,11 +200,98 @@ const INITIAL_SCHEMAS = [
   }
 ];
 
+// Ringkasan agregat populasi & sampel entri dari population dirui indonesia.xlsx (Sheet: SN List, 1.652 unit)
+const EXCEL_POPULATION_SUMMARY = [
+  {
+    id: 'pop-jkt',
+    region: 'DKI Jakarta',
+    units: 296,
+    models: 'H-100, H-500, BCC-3900, DR-7000D, FUS-2000',
+    facilities: 'RDC Pusat - Rawagelam, RS & Lab Wilayah Jakarta',
+    distributor: 'PT Enseval Medika Prima, PT Setia Anugerah Medika',
+    status: 'Active / Commissioning Selesai'
+  },
+  {
+    id: 'pop-sumut',
+    region: 'Sumatera Utara',
+    units: 151,
+    models: 'H-100, BCC-3900, BCC-3600, DR-7000D, FUS-100',
+    facilities: 'RSU Wulan Windy, Klinik Pakam Medical Center, RS Wilayah Medan & Padang Lawas',
+    distributor: 'PT Setia Anugerah Medan, PT Enseval Medika Prima',
+    status: 'Active / Commissioning Selesai'
+  },
+  {
+    id: 'pop-jabar',
+    region: 'Jawa Barat',
+    units: 137,
+    models: 'H-100, H-500, BCC-3900, DR-7000D, FUS-1000',
+    facilities: 'RSUD Kota Bekasi, Puskesmas Pengasinan, RS & Lab Depok / Bogor / Bandung',
+    distributor: 'PT Enseval Medika Prima, PT Setia Anugerah Medika',
+    status: 'Active / Commissioning Selesai'
+  },
+  {
+    id: 'pop-jatim',
+    region: 'Jawa Timur',
+    units: 109,
+    models: 'FUS-1000, FUS-100, H-100, BCC-3900, DR-7000D',
+    facilities: 'RSUD Dr. Iskak Tulungagung, RSUD Jatirogo Tuban, RS Surabaya & Sumenep',
+    distributor: 'PT Enseval Medika Prima, PT Anugerah Paripurna Medika',
+    status: 'Active / Commissioning Selesai'
+  },
+  {
+    id: 'pop-jateng',
+    region: 'Jawa Tengah & DIY',
+    units: 87,
+    models: 'H-100, H-500, BCC-3900, DR-7000D',
+    facilities: 'RS & Fasilitas Kesehatan Banyumas, Rembang, Bantul & sekitarnya',
+    distributor: 'PT Enseval Medika Prima, PT Setia Anugerah Medika',
+    status: 'Active / Commissioning Selesai'
+  },
+  {
+    id: 'pop-sumatera-lain',
+    region: 'Sumatera (Riau, Sumbar, Sumsel & Lainnya)',
+    units: 62,
+    models: 'FUS-1000, H-100, BCC-3900, DR-7000D',
+    facilities: 'RS Awal Bros Pekanbaru, RS & Lab Padang, Nias & Sumatera Selatan',
+    distributor: 'PT Enseval Medika Prima, PT Setia Anugerah Medika',
+    status: 'Active / Commissioning Selesai'
+  },
+  {
+    id: 'pop-kaltim',
+    region: 'Kalimantan Timur',
+    units: 19,
+    models: 'H-800, FUS-1000, BCC-3900, DR-7000D',
+    facilities: 'RSUD Abdul Wahab Sjahranie Samarinda, RSUD A.M. Parikesit Tenggarong',
+    distributor: 'PT Enseval Medika Prima',
+    status: 'Active / Commissioning Selesai'
+  },
+  {
+    id: 'pop-indonesia-timur',
+    region: 'Bali, Nusa Tenggara & Sulawesi',
+    units: 34,
+    models: 'H-100, FUS-3000P, BCC-3900, DR-7000D',
+    facilities: 'Dinkes Karangasem Denpasar, NTB, RS Mitra Wilayah Timur',
+    distributor: 'PT Enseval Medika Prima, PT Setia Anugerah Medika',
+    status: 'Active / Commissioning Selesai'
+  },
+  {
+    id: 'pop-unassigned',
+    region: 'Wilayah Belum Tercatat di Alamat',
+    units: 774,
+    models: 'H-100 (510), DR-7000D (214), H-500 (183), BCC-3900 (164)',
+    facilities: 'Data S/N & Pelanggan pada SN List (Total Populasi Terdata: 1.652 Unit)',
+    distributor: 'PT Enseval Medika Prima, PT Setia Anugerah Medika, PT Itama Ranoraya',
+    status: 'Terdaftar di SN List'
+  }
+];
+
 const INITIAL_RECORDS = [
-  { id: 'rec-inst-1', schemaId: 'log_instalasi_rs', recordCode: 'rec-inst-1', values: { 'Rumah Sakit / Lab': 'RSUD / Labkesda Partner', 'Tipe Alat': 'DIRUI FUS-3000P', 'Kota / Provinsi': 'Bekasi, Jawa Barat', Status: 'Commissioning Selesai' } },
-  { id: 'rec-inst-2', schemaId: 'log_instalasi_rs', recordCode: 'rec-inst-2', values: { 'Rumah Sakit / Lab': 'RS Mitra Wilayah Timur', 'Tipe Alat': 'BCC-3900', 'Kota / Provinsi': 'Makassar, Sulawesi Selatan', Status: 'Instalasi & Kalibrasi' } },
-  { id: 'rec-inst-3', schemaId: 'log_instalasi_rs', recordCode: 'rec-inst-3', values: { 'Rumah Sakit / Lab': 'Lab Klinik Utama', 'Tipe Alat': 'CS-600B', 'Kota / Provinsi': 'Surabaya, Jawa Timur', Status: 'Training Operator' } },
-  { id: 'rec-sp-1', schemaId: 'spare_parts_catalog', recordCode: 'rec-sp-1', values: { 'Part Number': 'DR-SP-3001', 'Nama Komponen': 'Flowcell Sedimen & Seal Kit', 'Kompatibel Alat': 'DIRUI FUS-3000P', Stok: '12' } }
+  { id: 'rec-inst-1', schemaId: 'log_instalasi_rs', recordCode: 'FUS0308', values: { 'Rumah Sakit / Lab': 'RSUD Kota Bekasi', 'Tipe Alat': 'FUS-1000', Kategori: 'Urinalysis', 'Kota / Provinsi': 'Jawa Barat', Distributor: 'PT Enseval Medika Prima', Status: 'Commissioning Selesai' } },
+  { id: 'rec-inst-2', schemaId: 'log_instalasi_rs', recordCode: 'FUS0307', values: { 'Rumah Sakit / Lab': 'RSUD DR ISKAK TULUNGAGUNG', 'Tipe Alat': 'FUS-1000', Kategori: 'Urinalysis', 'Kota / Provinsi': 'Jawa Timur', Distributor: 'PT Enseval Medika Prima', Status: 'Commissioning Selesai' } },
+  { id: 'rec-inst-3', schemaId: 'log_instalasi_rs', recordCode: 'H800-SMD', values: { 'Rumah Sakit / Lab': 'RSUD ABDUL WAHAB SJAHRANIE', 'Tipe Alat': 'H-800', Kategori: 'Urinalysis', 'Kota / Provinsi': 'Kalimantan Timur', Distributor: 'PT Enseval Medika Prima', Status: 'Commissioning Selesai' } },
+  { id: 'rec-inst-4', schemaId: 'log_instalasi_rs', recordCode: 'FUS0292', values: { 'Rumah Sakit / Lab': 'RSUD A.M. PARIKESIT', 'Tipe Alat': 'FUS-1000', Kategori: 'Urinalysis', 'Kota / Provinsi': 'Kalimantan Timur', Distributor: 'PT Enseval Medika Prima', Status: 'Training Operator' } },
+  { id: 'rec-inst-5', schemaId: 'log_instalasi_rs', recordCode: 'FUS0401', values: { 'Rumah Sakit / Lab': 'RS AWAL BROS PEKANBARU', 'Tipe Alat': 'FUS-1000', Kategori: 'Urinalysis', 'Kota / Provinsi': 'Sumatera (Riau, Sumbar, Sumsel & Lainnya)', Distributor: 'PT Enseval Medika Prima', Status: 'Instalasi & Kalibrasi' } },
+  { id: 'rec-sp-1', schemaId: 'spare_parts_catalog', recordCode: 'DR-SP-3001', values: { 'Part Number': 'DR-SP-3001', 'Nama Komponen': 'Flowcell Sedimen & Seal Kit', 'Kompatibel Alat': 'DIRUI FUS-3000P', Stok: '12' } }
 ];
 
 const INITIAL_USERS = [
@@ -313,13 +402,15 @@ const INITIAL_VIDEO_GUIDES = [
 ];
 
 const REGION_COORDS = [
-  { x: 14, y: 34, label: 'Sumatera' },
-  { x: 24, y: 68, label: 'Jakarta & Bekasi' },
-  { x: 29, y: 72, label: 'Jawa Barat & Tengah' },
-  { x: 38, y: 74, label: 'Jawa Timur' },
-  { x: 48, y: 46, label: 'Kalimantan' },
-  { x: 58, y: 58, label: 'Sulawesi' },
-  { x: 76, y: 60, label: 'Indonesia Timur' }
+  { x: 24, y: 68 },
+  { x: 14, y: 34 },
+  { x: 29, y: 72 },
+  { x: 38, y: 74 },
+  { x: 33, y: 73 },
+  { x: 17, y: 46 },
+  { x: 48, y: 46 },
+  { x: 58, y: 58 },
+  { x: 76, y: 60 }
 ];
 
 function getEmbedUrl(url = '') {
@@ -469,7 +560,7 @@ export default function App() {
 
   const [tools, setTools] = useState(INITIAL_TOOLS);
   const [schemas, setSchemas] = useState(INITIAL_SCHEMAS);
-  const [selectedSchemaId, setSelectedSchemaId] = useState('spare_parts_catalog');
+  const [selectedSchemaId, setSelectedSchemaId] = useState('log_instalasi_rs');
   const [records, setRecords] = useState(INITIAL_RECORDS);
   const [usersList, setUsersList] = useState(INITIAL_USERS);
   const [trainings, setTrainings] = useState([]);
@@ -629,46 +720,78 @@ export default function App() {
   );
 
   const populationSpots = useMemo(() => {
-    const grouped = new Map();
+    const baseSpots = EXCEL_POPULATION_SUMMARY.map((item, idx) => {
+      const coord = REGION_COORDS[idx % REGION_COORDS.length];
+      return {
+        ...item,
+        x: coord.x,
+        y: coord.y,
+        extraUnits: 0,
+        extraModels: new Set(),
+        extraFacilities: new Set()
+      };
+    });
+
+    const spotMap = new Map(baseSpots.map((sp) => [sp.region.toLowerCase(), sp]));
+
     installRecords.forEach((rec, idx) => {
       const val = rec.values || {};
-      const area = (val['Kota / Provinsi'] || val['Rumah Sakit / Lab'] || 'Wilayah DIRUI').trim();
+      const area = (val['Kota / Provinsi'] || '').trim();
       const model = (val['Tipe Alat'] || 'Instrumen DIRUI').trim();
       const facility = (val['Rumah Sakit / Lab'] || '').trim();
-      const status = (val.Status || 'Operasional').trim();
-      const key = area.toLowerCase();
+      const lowerArea = area.toLowerCase();
 
-      if (!grouped.has(key)) {
-        const coord = REGION_COORDS[idx % REGION_COORDS.length];
-        grouped.set(key, {
-          id: `spot-${key}`,
-          region: area,
-          x: coord.x,
-          y: coord.y,
-          units: 1,
-          modelsSet: new Set([model]),
-          facilitiesSet: new Set(facility ? [facility] : []),
-          statusesSet: new Set([status])
-        });
-      } else {
-        const cur = grouped.get(key);
-        cur.units += 1;
-        cur.modelsSet.add(model);
-        if (facility) cur.facilitiesSet.add(facility);
-        cur.statusesSet.add(status);
+      let matched = null;
+      if (lowerArea.includes('jakarta')) matched = spotMap.get('dki jakarta');
+      else if (lowerArea.includes('sumatera utara') || lowerArea.includes('north sumatra') || lowerArea.includes('medan')) matched = spotMap.get('sumatera utara');
+      else if (lowerArea.includes('jawa barat') || lowerArea.includes('west java') || lowerArea.includes('bekasi') || lowerArea.includes('bandung') || lowerArea.includes('bogor') || lowerArea.includes('depok')) matched = spotMap.get('jawa barat');
+      else if (lowerArea.includes('jawa timur') || lowerArea.includes('east java') || lowerArea.includes('surabaya')) matched = spotMap.get('jawa timur');
+      else if (lowerArea.includes('jawa tengah') || lowerArea.includes('central java') || lowerArea.includes('yogyakarta')) matched = spotMap.get('jawa tengah & diy');
+      else if (lowerArea.includes('kalimantan timur') || lowerArea.includes('samarinda') || lowerArea.includes('bontang')) matched = spotMap.get('kalimantan timur');
+      else if (lowerArea.includes('sulawesi') || lowerArea.includes('bali') || lowerArea.includes('denpasar') || lowerArea.includes('nusa tenggara')) matched = spotMap.get('bali, nusa tenggara & sulawesi');
+      else if (area) matched = spotMap.get(lowerArea);
+
+      if (matched) {
+        matched.extraUnits += 1;
+        matched.extraModels.add(model);
+        if (facility) matched.extraFacilities.add(facility);
+      } else if (area) {
+        const coord = REGION_COORDS[(idx + 2) % REGION_COORDS.length];
+        const newId = `spot-${lowerArea.replace(/[^a-z0-9]+/g, '-')}`;
+        if (!spotMap.has(lowerArea)) {
+          spotMap.set(lowerArea, {
+            id: newId,
+            region: area,
+            units: 1,
+            models,
+            facilities: facility,
+            distributor: val.Distributor || 'PT DIRUI Indonesia',
+            status: val.Status || 'Active',
+            x: coord.x,
+            y: coord.y,
+            extraUnits: 0,
+            extraModels: new Set(),
+            extraFacilities: new Set()
+          });
+        }
       }
     });
 
-    return Array.from(grouped.values()).map((item) => ({
-      id: item.id,
-      region: item.region,
-      x: item.x,
-      y: item.y,
-      units: item.units,
-      models: Array.from(item.modelsSet).join(', '),
-      facilities: Array.from(item.facilitiesSet).join(', '),
-      statuses: Array.from(item.statusesSet).join(', ')
-    }));
+    return Array.from(spotMap.values()).map((sp) => {
+      const combinedModels = Array.from(new Set([...sp.models.split(',').map((s) => s.trim()).filter(Boolean), ...sp.extraModels])).join(', ');
+      const combinedFacilities = Array.from(new Set([...sp.facilities.split(',').map((s) => s.trim()).filter(Boolean), ...sp.extraFacilities])).join(', ');
+      return {
+        id: sp.id,
+        region: sp.region,
+        units: sp.units + sp.extraUnits,
+        models: combinedModels,
+        facilities: combinedFacilities,
+        distributor: sp.distributor,
+        status: sp.status,
+        x: sp.x,
+        y: sp.y
+      };
+    });
   }, [installRecords]);
 
   const activeSpot =
@@ -1469,18 +1592,18 @@ export default function App() {
                         <circle
                           cx={spot.x}
                           cy={spot.y}
-                          r={isSelected ? 5.2 : 3.8}
+                          r={isSelected ? 5.6 : 4.2}
                           fill={isSelected ? '#9e0b24' : '#c8102e'}
-                          fillOpacity={isSelected ? 0.95 : 0.78}
+                          fillOpacity={isSelected ? 0.95 : 0.82}
                           stroke="#ffffff"
                           strokeWidth="1.1"
                         />
                         <text
                           x={spot.x}
-                          y={spot.y + 1.2}
+                          y={spot.y + 1.1}
                           textAnchor="middle"
                           fill="#ffffff"
-                          fontSize="3"
+                          fontSize="2.7"
                           fontWeight="bold"
                         >
                           {spot.units}
@@ -1492,11 +1615,14 @@ export default function App() {
 
                 {activeSpot && (
                   <div className="mt-2 p-2.5 rounded-xl bg-white border border-rose-200 text-xs flex items-start justify-between gap-2">
-                    <div className="min-w-0">
+                    <div className="min-w-0 space-y-0.5">
                       <p className="font-extrabold text-[#9e0b24] truncate">{activeSpot.region}</p>
                       <p className="text-[11px] text-slate-600 truncate">Alat: {activeSpot.models}</p>
                       {activeSpot.facilities && (
                         <p className="text-[11px] text-slate-500 truncate">Lokasi: {activeSpot.facilities}</p>
+                      )}
+                      {activeSpot.distributor && (
+                        <p className="text-[11px] text-slate-400 truncate">Distributor: {activeSpot.distributor}</p>
                       )}
                     </div>
                     <span className="px-2 py-0.5 rounded-full bg-[#c8102e] text-white text-[10px] font-extrabold shrink-0">
