@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  Search, Share2, Check, Database, Plus, Trash2, Edit3, Upload,
+  Search, Share2, Check, Plus, Trash2, Edit3, Upload,
   User, LogOut, MapPin, ShieldCheck, MessageSquare,
   Home, FlaskConical, FolderOpen, X, Send, GraduationCap,
   FileText, Presentation, LayoutGrid, Calendar, Image as ImageIcon,
-  Clock, Activity, PlayCircle, Video
+  Clock, PlayCircle, Video, ArrowLeft, Download, Sparkles,
+  Paperclip, ChevronRight, SlidersHorizontal
 } from 'lucide-react';
 import {
   onAuthStateChanged,
@@ -18,8 +19,10 @@ import {
 } from 'firebase/firestore';
 import { auth, db } from './firebase';
 
-const LOGO_KEY = 'dirui_assistant_custom_logo_v1';
-const LANG_KEY = 'dirui_assistant_lang_v1';
+const LOGO_KEY = 'dirui_assistant_custom_logo_v2';
+const LANG_KEY = 'dirui_assistant_lang_v2';
+const LOCAL_USERS_KEY = 'dirui_assistant_local_users_v1';
+const LOCAL_VIDEOS_KEY = 'dirui_assistant_local_videos_v1';
 
 const DEFAULT_BRAND_SVG =
   'data:image/svg+xml;utf8,' +
@@ -30,6 +33,63 @@ const DEFAULT_BRAND_SVG =
     </svg>`
   );
 
+const INDONESIA_REGIONS = [
+  'Aceh - Banda Aceh',
+  'Sumatera Utara - Medan',
+  'Sumatera Barat - Padang',
+  'Riau - Pekanbaru',
+  'Kepulauan Riau - Batam',
+  'Jambi - Kota Jambi',
+  'Sumatera Selatan - Palembang',
+  'Bengkulu - Kota Bengkulu',
+  'Lampung - Bandar Lampung',
+  'Kepulauan Bangka Belitung - Pangkalpinang',
+  'DKI Jakarta - Jakarta Timur (Cakung)',
+  'DKI Jakarta - Jakarta Selatan',
+  'DKI Jakarta - Jakarta Pusat',
+  'DKI Jakarta - Jakarta Barat',
+  'DKI Jakarta - Jakarta Utara',
+  'Jawa Barat - Bekasi',
+  'Jawa Barat - Bandung',
+  'Jawa Barat - Bogor',
+  'Jawa Barat - Depok',
+  'Jawa Barat - Cirebon',
+  'Banten - Tangerang',
+  'Banten - Serang',
+  'Jawa Tengah - Semarang',
+  'Jawa Tengah - Surakarta (Solo)',
+  'Jawa Tengah - Purwokerto',
+  'DI Yogyakarta - Yogyakarta',
+  'Jawa Timur - Surabaya',
+  'Jawa Timur - Malang',
+  'Jawa Timur - Tulungagung',
+  'Bali - Denpasar',
+  'Nusa Tenggara Barat - Mataram',
+  'Nusa Tenggara Timur - Kupang',
+  'Kalimantan Barat - Pontianak',
+  'Kalimantan Tengah - Palangka Raya',
+  'Kalimantan Selatan - Banjarmasin',
+  'Kalimantan Timur - Samarinda',
+  'Kalimantan Timur - Balikpapan',
+  'Kalimantan Timur - Bontang',
+  'Kalimantan Utara - Tarakan',
+  'Sulawesi Utara - Manado',
+  'Sulawesi Tengah - Palu',
+  'Sulawesi Tengah - Morowali',
+  'Sulawesi Selatan - Makassar',
+  'Sulawesi Tenggara - Kendari',
+  'Gorontalo - Kota Gorontalo',
+  'Sulawesi Barat - Mamuju',
+  'Maluku - Ambon',
+  'Maluku Utara - Ternate',
+  'Papua - Jayapura',
+  'Papua Barat - Manokwari',
+  'Papua Tengah - Nabire',
+  'Papua Selatan - Merauke',
+  'Papua Pegunungan - Wamena',
+  'Papua Barat Daya - Sorong'
+];
+
 const UI_TEXT = {
   id: {
     appName: 'DIRUI Assistant',
@@ -39,10 +99,10 @@ const UI_TEXT = {
     loadingApp: 'Memuat DIRUI Assistant...',
     serviceManagerLabel: 'Service Manager',
     cloudSync: 'Cloud Sync Aktif',
-    publicMode: 'Mode Publik',
-    searchPlaceholder: 'Cari alat, RS/Lab, kota, kategori, atau berita DIRUI...',
-    mainMenuTitle: 'MENU UTAMA DIRUI ASSISTANT',
-    dbCmsLink: '+ Database Manual & CMS',
+    publicMode: 'Mode Terbuka',
+    searchPlaceholder: 'Cari alat, spesifikasi, artikel, video, atau berita DIRUI...',
+    mainMenuTitle: 'LAYANAN UTAMA DIRUI ASSISTANT',
+    manageLink: 'Kelola Konten',
     menus: {
       spec: 'Spesification Alat',
       pres: 'Modul Presentasi',
@@ -53,16 +113,12 @@ const UI_TEXT = {
     nav: {
       home: 'Beranda',
       catalog: 'Katalog',
-      forum: 'Forum',
-      admin: 'Admin/DB',
+      forum: 'Tanya Jawab',
+      admin: 'Kelola',
       profile: 'Profil'
     },
-    popTitle: 'Peta Populasi DIRUI',
-    popSub: 'Sebaran unit instrumen berdasarkan database SN List & instalasi',
-    installTitle: 'Real-Time Installation Tracker',
-    installSub: 'Progres instalasi & commissioning berjalan',
-    videoTitle: 'Panduan Video Teknis DIRUI',
-    videoSub: 'Video instalasi & troubleshooting langkah demi langkah',
+    videoTitle: 'Pusat Video Teknis DIRUI',
+    videoSub: 'Upload & unduh file video instalasi serta troubleshooting',
     tabInstallVid: 'Video Instalasi',
     tabTroubleshootVid: 'Video Troubleshooting'
   },
@@ -74,10 +130,10 @@ const UI_TEXT = {
     loadingApp: 'Loading DIRUI Assistant...',
     serviceManagerLabel: 'Service Manager',
     cloudSync: 'Cloud Sync Active',
-    publicMode: 'Public Mode',
-    searchPlaceholder: 'Search instruments, hospitals/labs, cities, categories, or DIRUI news...',
-    mainMenuTitle: 'DIRUI ASSISTANT MAIN MENU',
-    dbCmsLink: '+ Manual DB & CMS',
+    publicMode: 'Open Mode',
+    searchPlaceholder: 'Search instruments, specs, articles, videos, or DIRUI news...',
+    mainMenuTitle: 'MAIN SERVICES • DIRUI ASSISTANT',
+    manageLink: 'Manage Content',
     menus: {
       spec: 'Spesification Alat',
       pres: 'Modul Presentasi',
@@ -88,16 +144,12 @@ const UI_TEXT = {
     nav: {
       home: 'Home',
       catalog: 'Catalog',
-      forum: 'Forum',
-      admin: 'Admin/DB',
+      forum: 'Q&A Forum',
+      admin: 'Manage',
       profile: 'Profile'
     },
-    popTitle: 'DIRUI Population Map',
-    popSub: 'Instrument distribution based on SN List & installation database',
-    installTitle: 'Real-Time Installation Tracker',
-    installSub: 'Live installation & commissioning progress',
-    videoTitle: 'DIRUI Technical Video Guides',
-    videoSub: 'Step-by-step installation & troubleshooting videos',
+    videoTitle: 'DIRUI Technical Video Hub',
+    videoSub: 'Upload & download installation and troubleshooting video files',
     tabInstallVid: 'Installation Videos',
     tabTroubleshootVid: 'Troubleshooting Videos'
   },
@@ -109,10 +161,10 @@ const UI_TEXT = {
     loadingApp: '正在加载 DIRUI Assistant...',
     serviceManagerLabel: '服务经理',
     cloudSync: '云同步已开启',
-    publicMode: '公开模式',
-    searchPlaceholder: '搜索仪器、医院/实验室、城市、类别或迪瑞新闻...',
-    mainMenuTitle: 'DIRUI ASSISTANT 主菜单',
-    dbCmsLink: '+ 手动数据库与 CMS',
+    publicMode: '开放模式',
+    searchPlaceholder: '搜索仪器、规格、临床文章、视频或迪瑞新闻...',
+    mainMenuTitle: 'DIRUI ASSISTANT 核心服务',
+    manageLink: '内容管理',
     menus: {
       spec: 'Spesification Alat',
       pres: 'Modul Presentasi',
@@ -123,16 +175,12 @@ const UI_TEXT = {
     nav: {
       home: '首页',
       catalog: '产品目录',
-      forum: '技术论坛',
-      admin: '后台/数据库',
+      forum: '问答论坛',
+      admin: '管理',
       profile: '个人资料'
     },
-    popTitle: 'DIRUI 装机分布地图',
-    popSub: '基于 SN List 与安装数据库的仪器分布情况',
-    installTitle: '实时安装进度追踪',
-    installSub: '正在进行的安装与调试进度',
-    videoTitle: 'DIRUI 技术视频指南',
-    videoSub: '分步安装与故障排查视频指导',
+    videoTitle: 'DIRUI 技术视频中心',
+    videoSub: '上传与下载安装及故障排查视频文件',
     tabInstallVid: '安装视频',
     tabTroubleshootVid: '故障排查视频'
   }
@@ -140,11 +188,11 @@ const UI_TEXT = {
 
 const GUEST_PROFILE = {
   fullName: 'Partner / Tamu',
-  role: 'Publik',
+  role: 'User Other',
   company: 'PT DIRUI Indonesia',
-  city: 'Cakung, Jakarta Timur',
+  city: 'DKI Jakarta - Jakarta Timur (Cakung)',
   phone: '',
-  bio: 'Silakan masuk untuk mengakses profil akun, riwayat wilayah kerja, dan manajemen data.',
+  bio: 'Akses katalog instrumen DIRUI, video teknis, jadwal aplikasi, dan forum tanya jawab AI.',
   photoUrl: '',
   photoUpdatedAt: 0,
   email: ''
@@ -154,9 +202,9 @@ const MANAGER_PROFILE = {
   fullName: 'Aziz Subarkah',
   role: 'Service Manager',
   company: 'PT DIRUI Indonesia',
-  city: 'Cakung, Jakarta Timur',
+  city: 'DKI Jakarta - Jakarta Timur (Cakung)',
   phone: '+62 812-0000-0001',
-  bio: 'Service Manager & Super Administrator DIRUI Assistant.',
+  bio: 'Service Manager & Administrator DIRUI Assistant.',
   photoUrl: '',
   photoUpdatedAt: 0,
   email: ''
@@ -171,132 +219,11 @@ const INITIAL_TOOLS = [
   { id: 'hc-300', group: 'URINALYSIS', name: 'DIRUI HC-300 Urine Strip Analyzer', subtitle: 'Automated Urine Strip Reader', throughput: '300 strip/jam', docName: 'Quick_Guide_HC-300.pdf' }
 ];
 
-const INITIAL_SCHEMAS = [
-  {
-    id: 'log_instalasi_rs',
-    collectionName: 'install_logs',
-    tableName: 'Log Instalasi & Populasi RS',
-    description: 'Database populasi instrumen DIRUI Indonesia (SN List) & log instalasi RS/Lab',
-    columns: [
-      { name: 'Rumah Sakit / Lab', type: 'Teks' },
-      { name: 'Tipe Alat', type: 'Teks' },
-      { name: 'Kategori', type: 'Teks' },
-      { name: 'Kota / Provinsi', type: 'Teks' },
-      { name: 'Distributor', type: 'Teks' },
-      { name: 'Status', type: 'Teks' }
-    ]
-  },
-  {
-    id: 'spare_parts_catalog',
-    collectionName: 'spare_parts_catalog',
-    tableName: 'Spare Parts & Consumables',
-    description: 'Database manual suku cadang & part number DIRUI',
-    columns: [
-      { name: 'Part Number', type: 'Teks' },
-      { name: 'Nama Komponen', type: 'Teks' },
-      { name: 'Kompatibel Alat', type: 'Teks' },
-      { name: 'Stok', type: 'Angka' }
-    ]
-  }
-];
-
-// Ringkasan agregat populasi & sampel entri dari population dirui indonesia.xlsx (Sheet: SN List, 1.652 unit)
-const EXCEL_POPULATION_SUMMARY = [
-  {
-    id: 'pop-jkt',
-    region: 'DKI Jakarta',
-    units: 296,
-    models: 'H-100, H-500, BCC-3900, DR-7000D, FUS-2000',
-    facilities: 'RDC Pusat - Rawagelam, RS & Lab Wilayah Jakarta',
-    distributor: 'PT Enseval Medika Prima, PT Setia Anugerah Medika',
-    status: 'Active / Commissioning Selesai'
-  },
-  {
-    id: 'pop-sumut',
-    region: 'Sumatera Utara',
-    units: 151,
-    models: 'H-100, BCC-3900, BCC-3600, DR-7000D, FUS-100',
-    facilities: 'RSU Wulan Windy, Klinik Pakam Medical Center, RS Wilayah Medan & Padang Lawas',
-    distributor: 'PT Setia Anugerah Medan, PT Enseval Medika Prima',
-    status: 'Active / Commissioning Selesai'
-  },
-  {
-    id: 'pop-jabar',
-    region: 'Jawa Barat',
-    units: 137,
-    models: 'H-100, H-500, BCC-3900, DR-7000D, FUS-1000',
-    facilities: 'RSUD Kota Bekasi, Puskesmas Pengasinan, RS & Lab Depok / Bogor / Bandung',
-    distributor: 'PT Enseval Medika Prima, PT Setia Anugerah Medika',
-    status: 'Active / Commissioning Selesai'
-  },
-  {
-    id: 'pop-jatim',
-    region: 'Jawa Timur',
-    units: 109,
-    models: 'FUS-1000, FUS-100, H-100, BCC-3900, DR-7000D',
-    facilities: 'RSUD Dr. Iskak Tulungagung, RSUD Jatirogo Tuban, RS Surabaya & Sumenep',
-    distributor: 'PT Enseval Medika Prima, PT Anugerah Paripurna Medika',
-    status: 'Active / Commissioning Selesai'
-  },
-  {
-    id: 'pop-jateng',
-    region: 'Jawa Tengah & DIY',
-    units: 87,
-    models: 'H-100, H-500, BCC-3900, DR-7000D',
-    facilities: 'RS & Fasilitas Kesehatan Banyumas, Rembang, Bantul & sekitarnya',
-    distributor: 'PT Enseval Medika Prima, PT Setia Anugerah Medika',
-    status: 'Active / Commissioning Selesai'
-  },
-  {
-    id: 'pop-sumatera-lain',
-    region: 'Sumatera (Riau, Sumbar, Sumsel & Lainnya)',
-    units: 62,
-    models: 'FUS-1000, H-100, BCC-3900, DR-7000D',
-    facilities: 'RS Awal Bros Pekanbaru, RS & Lab Padang, Nias & Sumatera Selatan',
-    distributor: 'PT Enseval Medika Prima, PT Setia Anugerah Medika',
-    status: 'Active / Commissioning Selesai'
-  },
-  {
-    id: 'pop-kaltim',
-    region: 'Kalimantan Timur',
-    units: 19,
-    models: 'H-800, FUS-1000, BCC-3900, DR-7000D',
-    facilities: 'RSUD Abdul Wahab Sjahranie Samarinda, RSUD A.M. Parikesit Tenggarong',
-    distributor: 'PT Enseval Medika Prima',
-    status: 'Active / Commissioning Selesai'
-  },
-  {
-    id: 'pop-indonesia-timur',
-    region: 'Bali, Nusa Tenggara & Sulawesi',
-    units: 34,
-    models: 'H-100, FUS-3000P, BCC-3900, DR-7000D',
-    facilities: 'Dinkes Karangasem Denpasar, NTB, RS Mitra Wilayah Timur',
-    distributor: 'PT Enseval Medika Prima, PT Setia Anugerah Medika',
-    status: 'Active / Commissioning Selesai'
-  },
-  {
-    id: 'pop-unassigned',
-    region: 'Wilayah Belum Tercatat di Alamat',
-    units: 774,
-    models: 'H-100 (510), DR-7000D (214), H-500 (183), BCC-3900 (164)',
-    facilities: 'Data S/N & Pelanggan pada SN List (Total Populasi Terdata: 1.652 Unit)',
-    distributor: 'PT Enseval Medika Prima, PT Setia Anugerah Medika, PT Itama Ranoraya',
-    status: 'Terdaftar di SN List'
-  }
-];
-
-const INITIAL_RECORDS = [
-  { id: 'rec-inst-1', schemaId: 'log_instalasi_rs', recordCode: 'FUS0308', values: { 'Rumah Sakit / Lab': 'RSUD Kota Bekasi', 'Tipe Alat': 'FUS-1000', Kategori: 'Urinalysis', 'Kota / Provinsi': 'Jawa Barat', Distributor: 'PT Enseval Medika Prima', Status: 'Commissioning Selesai' } },
-  { id: 'rec-inst-2', schemaId: 'log_instalasi_rs', recordCode: 'FUS0307', values: { 'Rumah Sakit / Lab': 'RSUD DR ISKAK TULUNGAGUNG', 'Tipe Alat': 'FUS-1000', Kategori: 'Urinalysis', 'Kota / Provinsi': 'Jawa Timur', Distributor: 'PT Enseval Medika Prima', Status: 'Commissioning Selesai' } },
-  { id: 'rec-inst-3', schemaId: 'log_instalasi_rs', recordCode: 'H800-SMD', values: { 'Rumah Sakit / Lab': 'RSUD ABDUL WAHAB SJAHRANIE', 'Tipe Alat': 'H-800', Kategori: 'Urinalysis', 'Kota / Provinsi': 'Kalimantan Timur', Distributor: 'PT Enseval Medika Prima', Status: 'Commissioning Selesai' } },
-  { id: 'rec-inst-4', schemaId: 'log_instalasi_rs', recordCode: 'FUS0292', values: { 'Rumah Sakit / Lab': 'RSUD A.M. PARIKESIT', 'Tipe Alat': 'FUS-1000', Kategori: 'Urinalysis', 'Kota / Provinsi': 'Kalimantan Timur', Distributor: 'PT Enseval Medika Prima', Status: 'Training Operator' } },
-  { id: 'rec-inst-5', schemaId: 'log_instalasi_rs', recordCode: 'FUS0401', values: { 'Rumah Sakit / Lab': 'RS AWAL BROS PEKANBARU', 'Tipe Alat': 'FUS-1000', Kategori: 'Urinalysis', 'Kota / Provinsi': 'Sumatera (Riau, Sumbar, Sumsel & Lainnya)', Distributor: 'PT Enseval Medika Prima', Status: 'Instalasi & Kalibrasi' } },
-  { id: 'rec-sp-1', schemaId: 'spare_parts_catalog', recordCode: 'DR-SP-3001', values: { 'Part Number': 'DR-SP-3001', 'Nama Komponen': 'Flowcell Sedimen & Seal Kit', 'Kompatibel Alat': 'DIRUI FUS-3000P', Stok: '12' } }
-];
-
 const INITIAL_USERS = [
-  { id: 'u-1', fullName: 'Aziz Subarkah', role: 'Service Manager', company: 'PT DIRUI Indonesia', city: 'Bekasi, Jawa Barat' },
-  { id: 'u-2', fullName: 'Budi Santoso', role: 'Teknisi Partner', company: 'PT Medika Nusantara', city: 'Bandung, Jawa Barat' }
+  { id: 'u-1', fullName: 'Aziz Subarkah', role: 'Service Manager', company: 'PT DIRUI Indonesia', city: 'DKI Jakarta - Jakarta Timur (Cakung)' },
+  { id: 'u-2', fullName: 'Budi Santoso', role: 'Teknisi', company: 'PT Medika Nusantara', city: 'Jawa Barat - Bandung' },
+  { id: 'u-3', fullName: 'Rina Marlina', role: 'ATLM', company: 'RSUD Wilayah Timur', city: 'Sulawesi Selatan - Makassar' },
+  { id: 'u-4', fullName: 'Hendro Wijaya', role: 'Distributor Partner', company: 'PT Mitra Diagnostik', city: 'Jawa Timur - Surabaya' }
 ];
 
 const INITIAL_FORUM = [
@@ -304,13 +231,22 @@ const INITIAL_FORUM = [
     id: 'fp-1',
     instrument: 'FUS-3000P',
     category: 'Urinalysis',
-    location: 'Bandung, Jawa Barat',
+    location: 'Jawa Barat - Bandung',
     title: 'FUS-3000P muncul peringatan E-312 saat running kontrol pagi, solusinya?',
     body: 'Unit FUS-3000P muncul E-312 setelah ganti Sheath Fluid.',
-    authorLine: 'Oleh: Budi Santoso (Teknisi Partner)',
-    managerName: 'Aziz Subarkah',
-    managerRole: 'Service Manager',
-    reply: 'Jalankan Debubble 2x di menu Maintenance, tunggu 3 menit, lalu lakukan Focus Calibration.'
+    authorLine: 'Oleh: Budi Santoso (Teknisi)',
+    attachments: [],
+    aiReply: 'Untuk peringatan E-312 pada FUS-3000P setelah penggantian Sheath Fluid: (1) pastikan botol Sheath Fluid terpasang rapat dan selang tidak terjepit/terlipat, (2) jalankan menu Maintenance -> Debubble sebanyak 2 siklus, (3) tunggu ±3 menit hingga gelembung mikro mereda, lalu jalankan Focus Calibration dan cek ulang kontrol.',
+    replies: [
+      {
+        id: 'rep-1',
+        authorName: 'Aziz Subarkah',
+        authorRole: 'Service Manager',
+        text: 'Konfirmasi langkah AI tepat. Pastikan juga level cairan dan priming jalur berjalan normal sebelum running sampel rutin.',
+        attachments: [],
+        createdAt: 'Hari ini'
+      }
+    ]
   }
 ];
 
@@ -369,6 +305,7 @@ const INITIAL_VIDEO_GUIDES = [
     instrument: 'FUS-3000P',
     title: 'Instalasi & Commissioning Awal DIRUI FUS-3000P',
     duration: '06:45',
+    fileName: 'Instalasi_FUS3000P_Panduan.mp4',
     videoUrl: '',
     summary: 'Cek grounding & jalur drainase, pasang Sheath Fluid & reagen, jalankan initial check dan focus calibration.'
   },
@@ -378,6 +315,7 @@ const INITIAL_VIDEO_GUIDES = [
     instrument: 'BCC-3900',
     title: 'Unboxing, Penempatan & Setup Awal BCC-3900',
     duration: '05:30',
+    fileName: 'Setup_BCC3900_Panduan.mp4',
     videoUrl: '',
     summary: 'Pastikan meja rata & suhu ruang stabil, hubungkan reagen hematologi, priming jalur, dan uji background.'
   },
@@ -387,6 +325,7 @@ const INITIAL_VIDEO_GUIDES = [
     instrument: 'FUS-3000P',
     title: 'Penanganan Peringatan E-312 & Prosedur Debubble',
     duration: '04:20',
+    fileName: 'Troubleshooting_FUS3000P_E312.mp4',
     videoUrl: '',
     summary: 'Periksa kondisi Sheath Fluid & selang, jalankan Debubble 2x di Maintenance, tunggu 3 menit, lalu cek ulang.'
   },
@@ -396,47 +335,66 @@ const INITIAL_VIDEO_GUIDES = [
     instrument: 'CS-600B / CS-1200',
     title: 'Pengecekan Optik, Probe & Pembersihan Jalur Kimia Klinik',
     duration: '05:50',
+    fileName: 'Troubleshooting_CS600B_Optik.mp4',
     videoUrl: '',
     summary: 'Lakukan wash cycle terjadwal, periksa kebersihan sample/reagent probe, dan verifikasi blank/kalibrasi.'
   }
 ];
 
-const REGION_COORDS = [
-  { x: 24, y: 68 },
-  { x: 14, y: 34 },
-  { x: 29, y: 72 },
-  { x: 38, y: 74 },
-  { x: 33, y: 73 },
-  { x: 17, y: 46 },
-  { x: 48, y: 46 },
-  { x: 58, y: 58 },
-  { x: 76, y: 60 }
-];
+async function askGeminiAssistant({ title, body, instrument, category, attachments = [] }) {
+  const apiKey =
+    (typeof import.meta !== 'undefined' && import.meta.env?.VITE_GEMINI_API_KEY) ||
+    (typeof process !== 'undefined' && process.env?.REACT_APP_GEMINI_API_KEY) ||
+    '';
 
-function getEmbedUrl(url = '') {
-  const clean = url.trim();
-  if (!clean) return '';
-  if (clean.includes('youtube.com/watch?v=')) {
-    const id = clean.split('v=')[1]?.split('&')[0];
-    return id ? `https://www.youtube.com/embed/${id}` : '';
-  }
-  if (clean.includes('youtu.be/')) {
-    const id = clean.split('youtu.be/')[1]?.split('?')[0];
-    return id ? `https://www.youtube.com/embed/${id}` : '';
-  }
-  if (clean.includes('youtube.com/embed/')) {
-    return clean;
-  }
-  return '';
-}
+  const attachmentNames = attachments.map((a) => `${a.name} (${a.kind})`).join(', ');
+  const promptText = `Anda adalah Asisten Teknis IVD DIRUI Assistant yang membantu Service Manager (Aziz Subarkah), Teknisi, ATLM, dan Distributor Partner di Indonesia.
+Jawablah secara praktis, terstruktur, dan ringkas dalam Bahasa Indonesia.
+Kategori: ${category}
+Seri Alat: ${instrument}
+Pertanyaan: ${title}
+Detail: ${body || '-'}
+${attachmentNames ? `Lampiran yang dikirim user: ${attachmentNames}` : ''}`;
 
-function getInstallProgress(status = '') {
-  const s = status.toLowerCase();
-  if (s.includes('selesai') || s.includes('done') || s.includes('commissioning')) return 100;
-  if (s.includes('training') || s.includes('qc') || s.includes('kalibrasi')) return 80;
-  if (s.includes('instal') || s.includes('pasang')) return 55;
-  if (s.includes('persiapan') || s.includes('survey')) return 25;
-  return 45;
+  if (apiKey) {
+    try {
+      const parts = [{ text: promptText }];
+      attachments.forEach((att) => {
+        if (att.kind === 'image' && typeof att.dataUrl === 'string' && att.dataUrl.startsWith('data:image/')) {
+          const [meta, base64Data] = att.dataUrl.split(',');
+          const mimeType = meta.match(/data:(.*?);base64/)?.[1] || 'image/jpeg';
+          if (base64Data) {
+            parts.push({ inlineData: { mimeType, data: base64Data } });
+          }
+        }
+      });
+
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts }]
+          })
+        }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const aiText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        if (aiText) return aiText;
+      }
+    } catch {}
+  }
+
+  const combined = `${title} ${body} ${instrument} ${category}`.toLowerCase();
+  if (combined.includes('e-312') || combined.includes('debubble') || combined.includes('sheath')) {
+    return `Analisis awal (${instrument}): Cek sambungan Sheath Fluid & selang aliran, jalankan Debubble 2x dari menu Maintenance, tunggu 3 menit, lalu jalankan ulang Focus Calibration dan kontrol harian sebelum konfirmasi lanjutan dengan Service Manager (Aziz Subarkah).`;
+  }
+  if (combined.includes('kalibrasi') || combined.includes('qc') || combined.includes('kontrol')) {
+    return `Saran pemeriksaan (${instrument}): Pastikan suhu reagen & ruang stabil, lot reagen/kontrol sesuai masa berlaku, jalankan wash/prime jalur, lalu ulangi QC sesuai SOP laboratorium.`;
+  }
+  return `Respons otomatis Gemini AI (${instrument} • ${category}): Catat pesan error/gejala lengkap, cek status reagen/fluida, daya/grounding, serta lampirkan foto layar atau dokumen log bila ada agar tim teknis & Aziz Subarkah dapat memberi tindak lanjut cepat.`;
 }
 
 function DigitalClock({ lang = 'id' }) {
@@ -542,8 +500,10 @@ export default function App() {
     }
   });
 
+  // Navigasi utama: 'home' | 'catalog' | 'forum' | 'admin' | 'profile' | 'module_page'
   const [activeNav, setActiveNav] = useState('home');
-  const [adminSubTab, setAdminSubTab] = useState('db_manual');
+  const [activeModuleMenu, setActiveModuleMenu] = useState(null);
+  const [adminSubTab, setAdminSubTab] = useState('video_cms');
   const [forumFilter, setForumFilter] = useState('Semua');
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
@@ -554,41 +514,44 @@ export default function App() {
   const [password, setPassword] = useState('');
   const [regName, setRegName] = useState('');
   const [regCompany, setRegCompany] = useState('PT DIRUI Indonesia');
-  const [regCity, setRegCity] = useState('');
+  const [regCity, setRegCity] = useState(INDONESIA_REGIONS[10]);
   const [regRole, setRegRole] = useState('Teknisi');
   const [authMsg, setAuthMsg] = useState('');
 
   const [tools, setTools] = useState(INITIAL_TOOLS);
-  const [schemas, setSchemas] = useState(INITIAL_SCHEMAS);
-  const [selectedSchemaId, setSelectedSchemaId] = useState('log_instalasi_rs');
-  const [records, setRecords] = useState(INITIAL_RECORDS);
-  const [usersList, setUsersList] = useState(INITIAL_USERS);
-  const [trainings, setTrainings] = useState([]);
+  const [usersList, setUsersList] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LOCAL_USERS_KEY) || '[]');
+      return Array.isArray(saved) && saved.length ? saved : INITIAL_USERS;
+    } catch {
+      return INITIAL_USERS;
+    }
+  });
   const [forumPosts, setForumPosts] = useState(INITIAL_FORUM);
+  const [aiThinkingId, setAiThinkingId] = useState('');
+  const [creatingQuestion, setCreatingQuestion] = useState(false);
 
-  const [selectedSpotId, setSelectedSpotId] = useState('');
-  const [videoGuides, setVideoGuides] = useState(INITIAL_VIDEO_GUIDES);
+  // Video yang diupload langsung oleh admin (bukan URL)
+  const [videoGuides, setVideoGuides] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LOCAL_VIDEOS_KEY) || '[]');
+      return Array.isArray(saved) && saved.length ? saved : INITIAL_VIDEO_GUIDES;
+    } catch {
+      return INITIAL_VIDEO_GUIDES;
+    }
+  });
   const [videoTab, setVideoTab] = useState('installation');
   const [videoForm, setVideoForm] = useState({
     type: 'installation',
     instrument: 'FUS-3000P',
     title: '',
     duration: '05:00',
+    fileName: '',
     videoUrl: '',
     summary: ''
   });
   const [editingVideoId, setEditingVideoId] = useState(null);
-
-  const [showCreateTable, setShowCreateTable] = useState(false);
-  const [newTableTitle, setNewTableTitle] = useState('');
-  const [newTableCollection, setNewTableCollection] = useState('custom_collection');
-  const [newTableColsRaw, setNewTableColsRaw] = useState('Kode, Nama Item, Unit, Status');
-  const [newColumnName, setNewColumnName] = useState('');
-  const [newColumnType, setNewColumnType] = useState('Teks');
-
-  const [showRecordModal, setShowRecordModal] = useState(false);
-  const [editingRecordId, setEditingRecordId] = useState(null);
-  const [recordValues, setRecordValues] = useState({});
+  const [videoStatusMsg, setVideoStatusMsg] = useState('');
 
   const [showToolModal, setShowToolModal] = useState(false);
   const [editingToolId, setEditingToolId] = useState(null);
@@ -599,12 +562,15 @@ export default function App() {
   const [askBody, setAskBody] = useState('');
   const [askInstrument, setAskInstrument] = useState('FUS-3000P');
   const [askCategory, setAskCategory] = useState('Urinalysis');
-  const [replyDrafts, setReplyDrafts] = useState({});
+  const [askAttachments, setAskAttachments] = useState([]);
 
-  const [activeModuleMenu, setActiveModuleMenu] = useState(null);
+  const [replyDrafts, setReplyDrafts] = useState({});
+  const [replyAttachments, setReplyAttachments] = useState({});
+
   const [moduleDocs, setModuleDocs] = useState(INITIAL_MODULE_DOCS);
   const [editingModuleId, setEditingModuleId] = useState(null);
   const [moduleForm, setModuleForm] = useState({
+    menu: 'Spesification Alat',
     title: '',
     instrument: '',
     desc: '',
@@ -615,7 +581,7 @@ export default function App() {
   const [showBookingForm, setShowBookingForm] = useState(false);
   const [bookingForm, setBookingForm] = useState({
     facility: '',
-    city: '',
+    city: INDONESIA_REGIONS[15],
     instrument: 'FUS-3000P',
     serviceType: 'Training Operator',
     preferredDate: ''
@@ -624,7 +590,7 @@ export default function App() {
     {
       id: 'bk-1',
       facility: 'Labkesda / RS Partner',
-      city: 'Bekasi, Jawa Barat',
+      city: 'Jawa Barat - Bekasi',
       instrument: 'FUS-3000P',
       serviceType: 'Training Operator',
       preferredDate: '2026-12-10',
@@ -642,11 +608,23 @@ export default function App() {
     if (!isAdmin) {
       setAuthMode('login');
       setShowAuthModal(true);
-      setAuthMsg('Hanya Aziz Subarkah (Service Manager) yang dapat mengubah data atau membuka Admin/DB.');
+      setAuthMsg('Hanya Aziz Subarkah (Service Manager) yang dapat mengelola/mengunggah konten.');
       return false;
     }
     return true;
   };
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(usersList));
+    } catch {}
+  }, [usersList]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOCAL_VIDEOS_KEY, JSON.stringify(videoGuides));
+    } catch {}
+  }, [videoGuides]);
 
   useEffect(() => {
     let unsub = () => {};
@@ -662,7 +640,12 @@ export default function App() {
         const isOwner = ADMIN_EMAILS.includes((user.email || '').trim().toLowerCase());
         const fallback = isOwner
           ? { ...MANAGER_PROFILE, email: user.email || '' }
-          : { ...GUEST_PROFILE, fullName: user.email?.split('@')[0] || 'User DIRUI', role: 'Teknisi', email: user.email || '' };
+          : {
+              ...GUEST_PROFILE,
+              fullName: user.email?.split('@')[0] || 'User DIRUI',
+              role: 'Teknisi',
+              email: user.email || ''
+            };
         try {
           const snap = await getDoc(doc(db, 'users', user.uid));
           const merged = snap.exists()
@@ -696,121 +679,78 @@ export default function App() {
     const unsubs = [];
     try {
       unsubs.push(onSnapshot(collection(db, 'portal_tools'), (s) => { if (!s.empty) setTools(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
-      unsubs.push(onSnapshot(collection(db, 'portal_schemas'), (s) => { if (!s.empty) setSchemas(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
-      unsubs.push(onSnapshot(collection(db, 'portal_records'), (s) => { if (!s.empty) setRecords(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
-      unsubs.push(onSnapshot(collection(db, 'users'), (s) => { if (!s.empty) setUsersList(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
+      unsubs.push(onSnapshot(collection(db, 'users'), (s) => {
+        if (!s.empty) {
+          const cloudUsers = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+          setUsersList((prev) => {
+            const byId = new Map(prev.map((u) => [u.id, u]));
+            cloudUsers.forEach((cu) => byId.set(cu.id, { ...byId.get(cu.id), ...cu }));
+            return Array.from(byId.values());
+          });
+        }
+      }));
       unsubs.push(onSnapshot(collection(db, 'portal_forum'), (s) => { if (!s.empty) setForumPosts(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
-      unsubs.push(onSnapshot(collection(db, 'portal_trainings'), (s) => { setTrainings(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
       unsubs.push(onSnapshot(collection(db, 'portal_modules'), (s) => { if (!s.empty) setModuleDocs(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
       unsubs.push(onSnapshot(collection(db, 'portal_bookings'), (s) => { if (!s.empty) setBookingList(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
-      unsubs.push(onSnapshot(collection(db, 'portal_video_guides'), (s) => { if (!s.empty) setVideoGuides(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
+      unsubs.push(onSnapshot(collection(db, 'portal_video_guides'), (s) => {
+        if (!s.empty) {
+          const cloudVids = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+          setVideoGuides((prev) => {
+            const byId = new Map(prev.map((v) => [v.id, v]));
+            cloudVids.forEach((cv) => {
+              const existing = byId.get(cv.id);
+              byId.set(cv.id, {
+                ...existing,
+                ...cv,
+                videoUrl: cv.videoUrl || existing?.videoUrl || ''
+              });
+            });
+            return Array.from(byId.values());
+          });
+        }
+      }));
     } catch {}
     return () => unsubs.forEach((u) => u());
   }, []);
 
-  const installRecords = useMemo(
-    () =>
-      records.filter(
-        (r) =>
-          r.schemaId === 'log_instalasi_rs' ||
-          Boolean(r.values?.['Rumah Sakit / Lab']) ||
-          Boolean(r.values?.['Kota / Provinsi'])
-      ),
-    [records]
-  );
-
-  const populationSpots = useMemo(() => {
-    const baseSpots = EXCEL_POPULATION_SUMMARY.map((item, idx) => {
-      const coord = REGION_COORDS[idx % REGION_COORDS.length];
-      return {
-        ...item,
-        x: coord.x,
-        y: coord.y,
-        extraUnits: 0,
-        extraModels: new Set(),
-        extraFacilities: new Set()
+  const readFileAsAttachment = (file) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Gagal membaca file lampiran.'));
+      reader.onload = () => {
+        const isImage = file.type.startsWith('image/');
+        resolve({
+          id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          name: file.name,
+          kind: isImage ? 'image' : 'file',
+          mimeType: file.type || 'application/octet-stream',
+          sizeKb: Math.max(1, Math.round(file.size / 1024)),
+          dataUrl: String(reader.result || '')
+        });
       };
+      reader.readAsDataURL(file);
     });
 
-    const spotMap = new Map(baseSpots.map((sp) => [sp.region.toLowerCase(), sp]));
-
-    installRecords.forEach((rec, idx) => {
-      const val = rec.values || {};
-      const area = (val['Kota / Provinsi'] || '').trim();
-      const model = (val['Tipe Alat'] || 'Instrumen DIRUI').trim();
-      const facility = (val['Rumah Sakit / Lab'] || '').trim();
-      const lowerArea = area.toLowerCase();
-
-      let matched = null;
-      if (lowerArea.includes('jakarta')) matched = spotMap.get('dki jakarta');
-      else if (lowerArea.includes('sumatera utara') || lowerArea.includes('north sumatra') || lowerArea.includes('medan')) matched = spotMap.get('sumatera utara');
-      else if (lowerArea.includes('jawa barat') || lowerArea.includes('west java') || lowerArea.includes('bekasi') || lowerArea.includes('bandung') || lowerArea.includes('bogor') || lowerArea.includes('depok')) matched = spotMap.get('jawa barat');
-      else if (lowerArea.includes('jawa timur') || lowerArea.includes('east java') || lowerArea.includes('surabaya')) matched = spotMap.get('jawa timur');
-      else if (lowerArea.includes('jawa tengah') || lowerArea.includes('central java') || lowerArea.includes('yogyakarta')) matched = spotMap.get('jawa tengah & diy');
-      else if (lowerArea.includes('kalimantan timur') || lowerArea.includes('samarinda') || lowerArea.includes('bontang')) matched = spotMap.get('kalimantan timur');
-      else if (lowerArea.includes('sulawesi') || lowerArea.includes('bali') || lowerArea.includes('denpasar') || lowerArea.includes('nusa tenggara')) matched = spotMap.get('bali, nusa tenggara & sulawesi');
-      else if (area) matched = spotMap.get(lowerArea);
-
-      if (matched) {
-        matched.extraUnits += 1;
-        matched.extraModels.add(model);
-        if (facility) matched.extraFacilities.add(facility);
-      } else if (area) {
-        const coord = REGION_COORDS[(idx + 2) % REGION_COORDS.length];
-        const newId = `spot-${lowerArea.replace(/[^a-z0-9]+/g, '-')}`;
-        if (!spotMap.has(lowerArea)) {
-          spotMap.set(lowerArea, {
-            id: newId,
-            region: area,
-            units: 1,
-            models,
-            facilities: facility,
-            distributor: val.Distributor || 'PT DIRUI Indonesia',
-            status: val.Status || 'Active',
-            x: coord.x,
-            y: coord.y,
-            extraUnits: 0,
-            extraModels: new Set(),
-            extraFacilities: new Set()
-          });
-        }
-      }
-    });
-
-    return Array.from(spotMap.values()).map((sp) => {
-      const combinedModels = Array.from(new Set([...sp.models.split(',').map((s) => s.trim()).filter(Boolean), ...sp.extraModels])).join(', ');
-      const combinedFacilities = Array.from(new Set([...sp.facilities.split(',').map((s) => s.trim()).filter(Boolean), ...sp.extraFacilities])).join(', ');
-      return {
-        id: sp.id,
-        region: sp.region,
-        units: sp.units + sp.extraUnits,
-        models: combinedModels,
-        facilities: combinedFacilities,
-        distributor: sp.distributor,
-        status: sp.status,
-        x: sp.x,
-        y: sp.y
-      };
-    });
-  }, [installRecords]);
-
-  const activeSpot =
-    populationSpots.find((s) => s.id === selectedSpotId) || populationSpots[0] || null;
-
-  const totalPopulationUnits = useMemo(
-    () => populationSpots.reduce((sum, item) => sum + (Number(item.units) || 0), 0),
-    [populationSpots]
-  );
-
-  const handleCycleInstallStatus = (rec) => {
-    if (!requireAdmin()) return;
-    const order = ['Persiapan Lokasi', 'Instalasi & Kalibrasi', 'Training Operator', 'Commissioning Selesai'];
-    const curStatus = rec.values?.Status || order[0];
-    const idx = order.findIndex((s) => s.toLowerCase() === curStatus.toLowerCase());
-    const nextStatus = order[(idx + 1) % order.length];
-    const nextValues = { ...(rec.values || {}), Status: nextStatus };
-    setRecords((prev) => prev.map((r) => (r.id === rec.id ? { ...r, values: nextValues } : r)));
-    updateDoc(doc(db, 'portal_records', rec.id), { values: nextValues }).catch(() => {});
+  const handleVideoFileUpload = (e) => {
+    if (!requireAdmin()) {
+      e.target.value = '';
+      return;
+    }
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const objectUrl = URL.createObjectURL(file);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      const usableSrc = file.size <= 18 * 1024 * 1024 && dataUrl.startsWith('data:') ? dataUrl : objectUrl;
+      setVideoForm((prev) => ({
+        ...prev,
+        fileName: file.name,
+        videoUrl: usableSrc
+      }));
+      setVideoStatusMsg(`File "${file.name}" siap diunggah & diunduh user.`);
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSaveVideoGuide = (e) => {
@@ -824,26 +764,31 @@ export default function App() {
       instrument: videoForm.instrument.trim() || 'DIRUI',
       title: videoForm.title.trim(),
       duration: videoForm.duration.trim() || '05:00',
-      videoUrl: videoForm.videoUrl.trim(),
+      fileName: videoForm.fileName.trim() || `${videoForm.title.trim().replace(/\s+/g, '_')}.mp4`,
+      videoUrl: videoForm.videoUrl || '',
       summary: videoForm.summary.trim()
     };
     setVideoGuides((prev) =>
       editingVideoId ? prev.map((v) => (v.id === id ? payload : v)) : [payload, ...prev]
     );
-    setDoc(doc(db, 'portal_video_guides', id), payload, { merge: true }).catch(() => {});
+    // Hindari menyimpan base64 video besar ke Firestore bila terlalu panjang
+    const firestorePayload = {
+      ...payload,
+      videoUrl: payload.videoUrl.startsWith('data:') && payload.videoUrl.length > 750000 ? '' : payload.videoUrl
+    };
+    setDoc(doc(db, 'portal_video_guides', id), firestorePayload, { merge: true }).catch(() => {});
     setEditingVideoId(null);
     setVideoForm({
       type: videoTab,
       instrument: 'FUS-3000P',
       title: '',
       duration: '05:00',
+      fileName: '',
       videoUrl: '',
       summary: ''
     });
+    setVideoStatusMsg('Panduan video berhasil disimpan.');
   };
-
-  const activeSchema = schemas.find((s) => s.id === selectedSchemaId) || schemas[0];
-  const activeRecords = records.filter((r) => r.schemaId === activeSchema?.id);
 
   const handleUploadLogo = (e) => {
     if (!requireAdmin()) {
@@ -860,83 +805,6 @@ export default function App() {
       setDoc(doc(db, 'portal_settings', 'branding'), { logoUrl: url }, { merge: true }).catch(() => {});
     };
     reader.readAsDataURL(file);
-  };
-
-  const handleCreateNewTable = (e) => {
-    e.preventDefault();
-    if (!requireAdmin()) return;
-    if (!newTableTitle.trim()) return;
-    const cols = newTableColsRaw.split(',').map((c) => c.trim()).filter(Boolean).map((name) => ({ name, type: 'Teks' }));
-    const id = `tbl-${Date.now()}`;
-    const nextSchema = {
-      id,
-      collectionName: (newTableCollection || newTableTitle).toLowerCase().replace(/[^a-z0-9_]+/g, '_'),
-      tableName: newTableTitle.trim(),
-      description: 'Database manual DIRUI Assistant',
-      columns: cols.length ? cols : [{ name: 'Item', type: 'Teks' }]
-    };
-    setSchemas((prev) => [...prev, nextSchema]);
-    setSelectedSchemaId(id);
-    setNewTableTitle('');
-    setShowCreateTable(false);
-    setDoc(doc(db, 'portal_schemas', id), nextSchema).catch(() => {});
-  };
-
-  const handleAddColumn = (e) => {
-    e.preventDefault();
-    if (!requireAdmin()) return;
-    if (!newColumnName.trim() || !activeSchema) return;
-    const nextSchema = { ...activeSchema, columns: [...activeSchema.columns, { name: newColumnName.trim(), type: newColumnType }] };
-    setSchemas((prev) => prev.map((s) => (s.id === activeSchema.id ? nextSchema : s)));
-    setNewColumnName('');
-    setDoc(doc(db, 'portal_schemas', activeSchema.id), nextSchema).catch(() => {});
-  };
-
-  const openAddRecord = () => {
-    if (!requireAdmin()) return;
-    setEditingRecordId(null);
-    const init = {};
-    (activeSchema?.columns || []).forEach((c) => { init[c.name] = ''; });
-    setRecordValues(init);
-    setShowRecordModal(true);
-  };
-
-  const openEditRecord = (rec) => {
-    if (!requireAdmin()) return;
-    setEditingRecordId(rec.id);
-    setRecordValues({ ...(rec.values || {}) });
-    setShowRecordModal(true);
-  };
-
-  const handleSaveRecord = (e) => {
-    e.preventDefault();
-    if (!requireAdmin()) return;
-    if (!activeSchema) return;
-    if (editingRecordId) {
-      setRecords((prev) => prev.map((r) => (r.id === editingRecordId ? { ...r, values: recordValues } : r)));
-      updateDoc(doc(db, 'portal_records', editingRecordId), { values: recordValues }).catch(() => {});
-    } else {
-      const id = `rec-${Date.now()}`;
-      const created = { id, schemaId: activeSchema.id, recordCode: id, values: recordValues };
-      setRecords((prev) => [created, ...prev]);
-      setDoc(doc(db, 'portal_records', id), created).catch(() => {});
-    }
-    setShowRecordModal(false);
-  };
-
-  const handleDeleteRecord = (id) => {
-    if (!requireAdmin()) return;
-    setRecords((prev) => prev.filter((r) => r.id !== id));
-    deleteDoc(doc(db, 'portal_records', id)).catch(() => {});
-  };
-
-  const handleDeleteSchema = (id) => {
-    if (!requireAdmin()) return;
-    if (schemas.length <= 1) return;
-    const rest = schemas.filter((s) => s.id !== id);
-    setSchemas(rest);
-    if (selectedSchemaId === id) setSelectedSchemaId(rest[0].id);
-    deleteDoc(doc(db, 'portal_schemas', id)).catch(() => {});
   };
 
   const openAddTool = () => {
@@ -976,37 +844,102 @@ export default function App() {
     deleteDoc(doc(db, 'portal_tools', id)).catch(() => {});
   };
 
-  const handleCreateQuestion = (e) => {
+  const handleCreateQuestion = async (e) => {
     e.preventDefault();
     if (!askTitle.trim()) return;
+    setCreatingQuestion(true);
+    const postId = `fp-${Date.now()}`;
+    const attachmentsSnapshot = [...askAttachments];
     const post = {
-      id: `fp-${Date.now()}`,
-      instrument: askInstrument,
+      id: postId,
+      instrument: askInstrument.trim() || 'DIRUI',
       category: askCategory,
-      location: userProfile.city || 'Indonesia',
+      location: userProfile.city || INDONESIA_REGIONS[10],
       title: askTitle.trim(),
       body: askBody.trim(),
       authorLine: `Oleh: ${userProfile.fullName} (${userProfile.role})`,
-      managerName: MANAGER_PROFILE.fullName,
-      managerRole: MANAGER_PROFILE.role,
-      reply: ''
+      attachments: attachmentsSnapshot,
+      aiReply: 'Gemini AI sedang menganalisis pertanyaan Anda...',
+      replies: []
     };
+
     setForumPosts((prev) => [post, ...prev]);
     setAskTitle('');
     setAskBody('');
+    setAskAttachments([]);
     setShowAskModal(false);
-    setDoc(doc(db, 'portal_forum', post.id), post).catch(() => {});
+
+    const aiAnswer = await askGeminiAssistant({
+      title: post.title,
+      body: post.body,
+      instrument: post.instrument,
+      category: post.category,
+      attachments: attachmentsSnapshot
+    });
+
+    setForumPosts((prev) =>
+      prev.map((item) => (item.id === postId ? { ...item, aiReply: aiAnswer } : item))
+    );
+
+    const firestorePost = {
+      ...post,
+      aiReply: aiAnswer,
+      attachments: attachmentsSnapshot.map((a) => ({
+        id: a.id,
+        name: a.name,
+        kind: a.kind,
+        sizeKb: a.sizeKb
+      }))
+    };
+    setDoc(doc(db, 'portal_forum', postId), firestorePost).catch(() => {});
+    setCreatingQuestion(false);
   };
 
+  const handleTriggerAiReply = async (post) => {
+    setAiThinkingId(post.id);
+    const answer = await askGeminiAssistant({
+      title: post.title,
+      body: post.body,
+      instrument: post.instrument,
+      category: post.category,
+      attachments: post.attachments || []
+    });
+    setForumPosts((prev) =>
+      prev.map((item) => (item.id === post.id ? { ...item, aiReply: answer } : item))
+    );
+    updateDoc(doc(db, 'portal_forum', post.id), { aiReply: answer }).catch(() => {});
+    setAiThinkingId('');
+  };
+
+  // Siapa saja bisa membalas (tidak dibatasi admin)
   const handleSendReply = (postId) => {
-    if (!requireAdmin()) return;
     const text = (replyDrafts[postId] || '').trim();
-    if (!text) return;
-    const name = userProfile.fullName || MANAGER_PROFILE.fullName;
-    const role = MANAGER_PROFILE.role;
-    setForumPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, reply: text, managerName: name, managerRole: role } : p)));
+    const atts = replyAttachments[postId] || [];
+    if (!text && !atts.length) return;
+
+    const newReply = {
+      id: `rep-${Date.now()}`,
+      authorName: currentUser ? userProfile.fullName : GUEST_PROFILE.fullName,
+      authorRole: currentUser ? userProfile.role : GUEST_PROFILE.role,
+      text: text || `Mengirim lampiran (${atts.length} file)`,
+      attachments: atts,
+      createdAt: 'Baru saja'
+    };
+
+    setForumPosts((prev) =>
+      prev.map((p) =>
+        p.id === postId ? { ...p, replies: [...(p.replies || []), newReply] } : p
+      )
+    );
     setReplyDrafts((prev) => ({ ...prev, [postId]: '' }));
-    updateDoc(doc(db, 'portal_forum', postId), { reply: text, managerName: name, managerRole: role }).catch(() => {});
+    setReplyAttachments((prev) => ({ ...prev, [postId]: [] }));
+
+    const target = forumPosts.find((p) => p.id === postId);
+    const nextReplies = [...(target?.replies || []), newReply].map((r) => ({
+      ...r,
+      attachments: (r.attachments || []).map((a) => ({ id: a.id, name: a.name, kind: a.kind, sizeKb: a.sizeKb }))
+    }));
+    updateDoc(doc(db, 'portal_forum', postId), { replies: nextReplies }).catch(() => {});
   };
 
   const handlePhotoUpload = async (e) => {
@@ -1030,7 +963,8 @@ export default function App() {
       ? 'Service Manager'
       : profileDraft.role === 'Service Manager'
       ? 'Teknisi'
-      : profileDraft.role;
+      : (profileDraft.role || 'Teknisi');
+
     const payload = {
       ...profileDraft,
       role: safeRole,
@@ -1039,15 +973,21 @@ export default function App() {
     };
     setUserProfile((prev) => ({ ...prev, ...payload }));
     setProfileDraft(payload);
+
     if (currentUser) {
+      setUsersList((prev) => {
+        const exists = prev.some((u) => u.id === currentUser.uid);
+        const entry = { id: currentUser.uid, ...payload };
+        return exists ? prev.map((u) => (u.id === currentUser.uid ? entry : u)) : [entry, ...prev];
+      });
       try {
         await setDoc(doc(db, 'users', currentUser.uid), payload, { merge: true });
-        setProfileSavedMsg('Perubahan profil & foto berhasil disimpan ke Firebase.');
+        setProfileSavedMsg('Perubahan profil & foto berhasil disimpan.');
       } catch (err) {
-        setProfileSavedMsg(`Tampil di sesi ini: ${err.message}`);
+        setProfileSavedMsg(`Profil diperbarui di perangkat: ${err.message}`);
       }
     } else {
-      setProfileSavedMsg('Perubahan tampil di sesi ini. Masuk agar tersimpan di akun Firebase.');
+      setProfileSavedMsg('Perubahan profil diperbarui di sesi ini.');
     }
     setSavingProfile(false);
     setTimeout(() => setProfileSavedMsg(''), 4000);
@@ -1056,35 +996,56 @@ export default function App() {
   const handleAuthSubmit = async (e) => {
     e.preventDefault();
     setAuthMsg('');
+    const cleanEmail = email.trim();
+    const cleanName = regName.trim() || cleanEmail.split('@')[0] || 'User DIRUI';
+    const isOwner = ADMIN_EMAILS.includes(cleanEmail.toLowerCase());
+    const safeRole = isOwner
+      ? 'Service Manager'
+      : regRole === 'Service Manager'
+      ? 'Teknisi'
+      : regRole;
+
     try {
       if (authMode === 'login') {
-        await signInWithEmailAndPassword(auth, email, password);
+        await signInWithEmailAndPassword(auth, cleanEmail, password);
         setShowAuthModal(false);
       } else {
-        const cred = await createUserWithEmailAndPassword(auth, email, password);
-        const isOwner = ADMIN_EMAILS.includes(email.trim().toLowerCase());
-        const safeRole = isOwner
-          ? 'Service Manager'
-          : regRole === 'Service Manager'
-          ? 'Teknisi'
-          : regRole;
+        const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
         const nextProf = {
           ...GUEST_PROFILE,
-          fullName: regName || 'User DIRUI',
+          fullName: cleanName,
           role: safeRole,
-          company: regCompany || 'PT DIRUI Indonesia',
-          city: regCity || 'Bekasi, Jawa Barat',
+          company: regCompany.trim() || 'PT DIRUI Indonesia',
+          city: regCity || INDONESIA_REGIONS[10],
           photoUpdatedAt: Date.now(),
-          email
+          email: cleanEmail
         };
         setUserProfile(nextProf);
         setProfileDraft(nextProf);
         setUsersList((prev) => [{ id: cred.user.uid, ...nextProf }, ...prev]);
-        await setDoc(doc(db, 'users', cred.user.uid), nextProf);
+        setDoc(doc(db, 'users', cred.user.uid), nextProf, { merge: true }).catch(() => {});
         setShowAuthModal(false);
       }
     } catch (err) {
-      setAuthMsg(err.message.replace('Firebase:', '').trim());
+      const code = err?.code || '';
+      if (authMode === 'register' && (code.includes('auth/') || !auth)) {
+        const fallbackId = `local-u-${Date.now()}`;
+        const nextProf = {
+          ...GUEST_PROFILE,
+          fullName: cleanName,
+          role: safeRole,
+          company: regCompany.trim() || 'PT DIRUI Indonesia',
+          city: regCity || INDONESIA_REGIONS[10],
+          photoUpdatedAt: Date.now(),
+          email: cleanEmail
+        };
+        setUserProfile(nextProf);
+        setProfileDraft(nextProf);
+        setUsersList((prev) => [{ id: fallbackId, ...nextProf }, ...prev]);
+        setShowAuthModal(false);
+        return;
+      }
+      setAuthMsg((err?.message || 'Gagal memproses akun.').replace('Firebase:', '').trim());
     }
   };
 
@@ -1094,14 +1055,27 @@ export default function App() {
     setTimeout(() => setCopiedLink(false), 2000);
   };
 
+  const openMenuScreen = (menuLabel) => {
+    setActiveModuleMenu(menuLabel);
+    setModuleForm((prev) => ({ ...prev, menu: menuLabel }));
+    setActiveNav('module_page');
+  };
+
   const q = searchQuery.trim().toLowerCase();
-  const filteredTools = tools.filter((t) => !q || t.name?.toLowerCase().includes(q) || t.subtitle?.toLowerCase().includes(q) || t.group?.toLowerCase().includes(q));
-  const filteredForum = forumPosts.filter((fp) => (forumFilter === 'Semua' || fp.category === forumFilter) && (!q || fp.title?.toLowerCase().includes(q) || fp.instrument?.toLowerCase().includes(q)));
-  const filteredRecords = activeRecords.filter((rec) => !q || Object.values(rec.values || {}).some((v) => String(v).toLowerCase().includes(q)));
-  const filteredInstalls = installRecords.filter(
-    (rec) =>
+  const filteredTools = tools.filter(
+    (item) =>
       !q ||
-      Object.values(rec.values || {}).some((v) => String(v).toLowerCase().includes(q))
+      item.name?.toLowerCase().includes(q) ||
+      item.subtitle?.toLowerCase().includes(q) ||
+      item.group?.toLowerCase().includes(q)
+  );
+  const filteredForum = forumPosts.filter(
+    (fp) =>
+      (forumFilter === 'Semua' || fp.category === forumFilter) &&
+      (!q ||
+        fp.title?.toLowerCase().includes(q) ||
+        fp.body?.toLowerCase().includes(q) ||
+        fp.instrument?.toLowerCase().includes(q))
   );
   const filteredVideos = videoGuides.filter(
     (v) =>
@@ -1112,75 +1086,113 @@ export default function App() {
         v.summary?.toLowerCase().includes(q))
   );
 
-  const initials = (userProfile.fullName || 'PT').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  const initials = (userProfile.fullName || 'PT')
+    .split(' ')
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
   const activeAvatar = getPhotoSrc(userProfile.photoUrl, userProfile.photoUpdatedAt);
   const draftAvatar = getPhotoSrc(profileDraft.photoUrl, profileDraft.photoUpdatedAt);
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#ffe4ea] via-[#ffd6e0] to-[#ffeef2] text-slate-900 pb-24">
+      {/* Header ala Halodoc */}
       <header className="bg-gradient-to-b from-[#9e0b24] via-[#c8102e] to-[#e11d48] text-white rounded-b-[32px] shadow-md max-w-xl mx-auto px-4 pt-4 pb-6">
-        <div className="flex items-center justify-between gap-2 mb-3">
+        <div className="flex items-center justify-between gap-2 mb-3.5">
           <div className="flex items-center gap-2 min-w-0">
             <div className="bg-white rounded-xl px-2.5 py-1 flex items-center shadow-sm shrink-0">
-              <img src={logoSrc} alt="DIRUI" onError={() => setLogoSrc(DEFAULT_BRAND_SVG)} className="h-6 w-auto object-contain" />
+              <img
+                src={logoSrc}
+                alt="DIRUI"
+                onError={() => setLogoSrc(DEFAULT_BRAND_SVG)}
+                className="h-6 w-auto object-contain"
+              />
             </div>
             <span className="text-xs font-extrabold text-rose-100 truncate">{t.appName}</span>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <div className="flex items-center rounded-full bg-white/15 p-0.5 text-[10px] font-extrabold">
-              {[
-                { code: 'id', label: 'ID' },
-                { code: 'en', label: 'EN' },
-                { code: 'zh', label: '中文' }
-              ].map((item) => (
-                <button
-                  key={item.code}
-                  type="button"
-                  onClick={() => handleChangeLang(item.code)}
-                  className={`px-2 py-0.5 rounded-full transition ${
-                    lang === item.code ? 'bg-white text-[#c8102e]' : 'text-white/90 hover:text-white'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
+            {/* Dropdown Pemilihan Bahasa */}
+            <select
+              aria-label="Pilih Bahasa"
+              value={lang}
+              onChange={(e) => handleChangeLang(e.target.value)}
+              className="rounded-full bg-white/20 hover:bg-white/25 text-white text-xs font-bold px-2.5 py-1.5 border border-white/25 focus:outline-none cursor-pointer"
+            >
+              <option value="id" className="text-slate-900">ID • Indonesia</option>
+              <option value="en" className="text-slate-900">EN • English</option>
+              <option value="zh" className="text-slate-900">中文 • 中文</option>
+            </select>
 
-            <button onClick={handleShare} className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center" title="Bagikan Link">
+            <button
+              type="button"
+              onClick={handleShare}
+              className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center"
+              title="Bagikan Link"
+            >
               {copiedLink ? <Check className="w-4 h-4 text-emerald-200" /> : <Share2 className="w-4 h-4" />}
             </button>
 
             {currentUser ? (
-              <button onClick={() => signOut(auth)} className="px-2.5 py-1.5 rounded-full bg-white/20 hover:bg-white/30 text-xs font-bold flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => signOut(auth)}
+                className="px-2.5 py-1.5 rounded-full bg-white/20 hover:bg-white/30 text-xs font-bold flex items-center gap-1"
+              >
                 <LogOut className="w-3.5 h-3.5" /> {t.logoutBtn}
               </button>
             ) : (
-              <button onClick={() => { setAuthMode('login'); setShowAuthModal(true); }} className="px-3 py-1.5 rounded-full bg-white text-[#c8102e] hover:bg-rose-50 text-xs font-extrabold shadow-sm">
+              <button
+                type="button"
+                onClick={() => { setAuthMode('login'); setShowAuthModal(true); }}
+                className="px-3 py-1.5 rounded-full bg-white text-[#c8102e] hover:bg-rose-50 text-xs font-extrabold shadow-sm"
+              >
                 {t.loginBtn}
               </button>
             )}
-
-            <button onClick={() => setActiveNav('profile')} className="w-8 h-8 rounded-full bg-white text-[#c8102e] font-extrabold text-xs flex items-center justify-center shadow overflow-hidden" title="Profil">
-              {activeAvatar ? <img src={activeAvatar} alt="Profil" className="w-full h-full object-cover" /> : initials}
-            </button>
           </div>
         </div>
 
         <DigitalClock lang={lang} />
 
-        <div className="mb-3">
-          <h1 className="text-[22px] font-extrabold tracking-tight">{authReady ? `${t.greeting}, ${userProfile.fullName}` : t.loadingApp}</h1>
-          <div className="flex flex-wrap items-center gap-2 mt-1.5">
-            <span className="px-3 py-0.5 rounded-full bg-white/20 text-white text-xs font-bold">{userProfile.role}</span>
-            <span className="inline-flex items-center gap-1 text-xs text-rose-100"><MapPin className="w-3.5 h-3.5 text-pink-200" />{userProfile.city}</span>
+        {/* Foto Profil Tepat di Samping Sambutan Halo, Nama User */}
+        <div className="flex items-center gap-3.5 mb-3">
+          <button
+            type="button"
+            onClick={() => setActiveNav('profile')}
+            className="w-14 h-14 rounded-2xl bg-white text-[#c8102e] font-extrabold text-base flex items-center justify-center shadow-md overflow-hidden border-2 border-white/70 shrink-0"
+            title="Buka Profil"
+          >
+            {activeAvatar ? (
+              <img src={activeAvatar} alt="Foto Profil" className="w-full h-full object-cover" />
+            ) : (
+              initials
+            )}
+          </button>
+
+          <div className="min-w-0 flex-1">
+            <h1 className="text-[21px] font-extrabold tracking-tight leading-snug truncate">
+              {authReady ? `${t.greeting}, ${userProfile.fullName}` : t.loadingApp}
+            </h1>
+            <div className="flex flex-wrap items-center gap-2 mt-1">
+              <span className="px-3 py-0.5 rounded-full bg-white/20 text-white text-xs font-bold">
+                {userProfile.role}
+              </span>
+              <span className="inline-flex items-center gap-1 text-xs text-rose-100 truncate">
+                <MapPin className="w-3.5 h-3.5 text-pink-200 shrink-0" />
+                <span className="truncate">{userProfile.city}</span>
+              </span>
+            </div>
           </div>
         </div>
 
         <div className="flex items-center justify-between gap-2 bg-[#7a071b]/70 border border-white/15 rounded-full px-3.5 py-2 mb-3.5 text-xs">
           <div className="flex items-center gap-1.5 truncate">
             <ShieldCheck className="w-4 h-4 text-pink-200 shrink-0" />
-            <span className="truncate">{t.serviceManagerLabel}: <strong>{MANAGER_PROFILE.fullName}</strong></span>
+            <span className="truncate">
+              {t.serviceManagerLabel}: <strong>{MANAGER_PROFILE.fullName}</strong>
+            </span>
           </div>
           <span className="px-2.5 py-0.5 rounded-full bg-white/20 border border-white/30 text-white font-bold text-[11px] shrink-0">
             {currentUser ? t.cloudSync : t.publicMode}
@@ -1189,13 +1201,49 @@ export default function App() {
 
         <div className="relative">
           <Search className="w-4 h-4 text-rose-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder={t.searchPlaceholder} className="w-full pl-10 pr-4 py-3 rounded-2xl bg-white text-slate-800 placeholder:text-slate-400 text-sm shadow-sm focus:outline-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t.searchPlaceholder}
+            className="w-full pl-10 pr-4 py-3 rounded-2xl bg-white text-slate-800 placeholder:text-slate-400 text-sm shadow-sm focus:outline-none"
+          />
         </div>
       </header>
 
       <main className="max-w-xl mx-auto px-4 mt-4 space-y-4">
+        {/* BERANDA ALA HALODOC */}
         {activeNav === 'home' && (
           <>
+            {/* Quick Action Bar Ala Halodoc */}
+            <section className="bg-white/95 rounded-3xl p-3.5 shadow-sm border border-rose-200/80 grid grid-cols-3 gap-2 text-center">
+              <button
+                type="button"
+                onClick={() => setShowAskModal(true)}
+                className="p-2.5 rounded-2xl bg-rose-50 hover:bg-rose-100/80 transition flex flex-col items-center gap-1"
+              >
+                <Sparkles className="w-5 h-5 text-[#c8102e]" />
+                <span className="text-[11px] font-extrabold text-slate-800">Tanya AI</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveNav('catalog')}
+                className="p-2.5 rounded-2xl bg-rose-50 hover:bg-rose-100/80 transition flex flex-col items-center gap-1"
+              >
+                <FlaskConical className="w-5 h-5 text-[#c8102e]" />
+                <span className="text-[11px] font-extrabold text-slate-800">Katalog Alat</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowBookingForm((v) => !v)}
+                className="p-2.5 rounded-2xl bg-rose-50 hover:bg-rose-100/80 transition flex flex-col items-center gap-1"
+              >
+                <GraduationCap className="w-5 h-5 text-[#c8102e]" />
+                <span className="text-[11px] font-extrabold text-slate-800">Jadwal Aplikasi</span>
+              </button>
+            </section>
+
+            {/* Jadwal Aplikasi & Sertifikasi Alat */}
             <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
@@ -1225,14 +1273,14 @@ export default function App() {
                       id: `bk-${Date.now()}`,
                       ...bookingForm,
                       facility: bookingForm.facility.trim(),
-                      city: bookingForm.city.trim() || userProfile.city || 'Indonesia',
+                      city: bookingForm.city || userProfile.city || INDONESIA_REGIONS[10],
                       status: 'Menunggu Konfirmasi'
                     };
                     setBookingList((prev) => [item, ...prev]);
                     setDoc(doc(db, 'portal_bookings', item.id), item).catch(() => {});
                     setBookingForm({
                       facility: '',
-                      city: '',
+                      city: INDONESIA_REGIONS[15],
                       instrument: 'FUS-3000P',
                       serviceType: 'Training Operator',
                       preferredDate: ''
@@ -1250,13 +1298,15 @@ export default function App() {
                     className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/50"
                   />
                   <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      placeholder="Kota / Provinsi"
+                    <select
                       value={bookingForm.city}
                       onChange={(e) => setBookingForm({ ...bookingForm, city: e.target.value })}
-                      className="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/50"
-                    />
+                      className="px-3 py-2 rounded-xl border border-rose-200 bg-white font-semibold"
+                    >
+                      {INDONESIA_REGIONS.map((region) => (
+                        <option key={region} value={region}>{region}</option>
+                      ))}
+                    </select>
                     <input
                       type="date"
                       value={bookingForm.preferredDate}
@@ -1298,7 +1348,7 @@ export default function App() {
                   <div key={bk.id} className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-rose-50/70 border border-rose-200/70">
                     <div className="min-w-0">
                       <p className="font-bold text-slate-800 truncate">{bk.facility} &bull; {bk.instrument}</p>
-                      <p className="text-[11px] text-slate-500">{bk.serviceType} &bull; {bk.city} {bk.preferredDate ? `(${bk.preferredDate})` : ''}</p>
+                      <p className="text-[11px] text-slate-500 truncate">{bk.serviceType} &bull; {bk.city} {bk.preferredDate ? `(${bk.preferredDate})` : ''}</p>
                     </div>
                     <span className="px-2 py-0.5 rounded-full bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold shrink-0">
                       {bk.status}
@@ -1308,10 +1358,17 @@ export default function App() {
               </div>
             </section>
 
+            {/* Menu Utama -> Membuka Layar Terpisah */}
             <section className="space-y-2.5">
               <div className="flex items-center justify-between px-1">
                 <span className="text-[11px] font-extrabold tracking-wider text-[#9e0b24] uppercase">{t.mainMenuTitle}</span>
-                <button onClick={() => { setActiveNav('admin'); setAdminSubTab('db_manual'); }} className="text-xs font-bold text-[#c8102e] hover:underline">{t.dbCmsLink}</button>
+                <button
+                  type="button"
+                  onClick={() => { setActiveNav('admin'); setAdminSubTab('video_cms'); }}
+                  className="text-xs font-bold text-[#c8102e] hover:underline"
+                >
+                  {t.manageLink}
+                </button>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 {[
@@ -1322,395 +1379,38 @@ export default function App() {
                   { key: 'berita', label: t.menus.berita, icon: Calendar }
                 ].map((tile) => {
                   const Icon = tile.icon;
-                  const count = tile.label === 'Master Product'
-                    ? moduleDocs.filter((m) => m.menu === tile.label).length + tools.length
-                    : moduleDocs.filter((m) => m.menu === tile.label).length;
-                  const isActive = activeModuleMenu === tile.label;
+                  const count =
+                    tile.label === 'Master Product'
+                      ? moduleDocs.filter((m) => m.menu === tile.label).length + tools.length
+                      : moduleDocs.filter((m) => m.menu === tile.label).length;
                   return (
                     <button
                       key={tile.key}
                       type="button"
-                      onClick={() => setActiveModuleMenu(isActive ? null : tile.label)}
-                      className={`relative rounded-2xl p-3.5 shadow-sm border flex items-center gap-3 text-left transition ${
-                        isActive
-                          ? 'bg-[#fff0f4] border-[#c8102e]'
-                          : 'bg-white/95 border-rose-200/80 hover:bg-[#fff5f7]'
-                      }`}
+                      onClick={() => openMenuScreen(tile.label)}
+                      className="relative rounded-2xl p-3.5 shadow-sm border bg-white/95 border-rose-200/80 hover:bg-[#fff5f7] hover:border-[#c8102e] flex items-center justify-between gap-2 text-left transition"
                     >
                       <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-[#c8102e] text-white text-[10px] font-extrabold flex items-center justify-center">
                         {count}
                       </span>
-                      <div className="w-9 h-9 rounded-xl bg-rose-100 text-[#c8102e] flex items-center justify-center shrink-0">
-                        <Icon className="w-5 h-5" />
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-rose-100 text-[#c8102e] flex items-center justify-center shrink-0">
+                          <Icon className="w-5 h-5" />
+                        </div>
+                        <span className="text-xs font-extrabold text-slate-900 leading-snug">{tile.label}</span>
                       </div>
-                      <span className="text-xs font-extrabold text-slate-900 leading-snug">{tile.label}</span>
+                      <ChevronRight className="w-4 h-4 text-rose-400 shrink-0" />
                     </button>
                   );
                 })}
               </div>
             </section>
 
-            {activeModuleMenu && (
-              <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200 space-y-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <span className="text-[10px] font-extrabold uppercase text-[#c8102e]">{t.appName}</span>
-                    <h3 className="text-base font-extrabold text-slate-900">{activeModuleMenu}</h3>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveModuleMenu(null);
-                      setEditingModuleId(null);
-                      setModuleForm({ title: '', instrument: '', desc: '', fileName: '', fileUrl: '' });
-                    }}
-                    className="p-1.5 rounded-xl bg-rose-50 text-[#c8102e]"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-                {activeModuleMenu === 'Master Product' && (
-                  <div className="p-3 rounded-2xl bg-rose-50/70 border border-rose-200/80 space-y-2 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="font-extrabold text-[#9e0b24]">Referensi Seri Katalog ({tools.length} Alat)</span>
-                      <button type="button" onClick={() => setActiveNav('catalog')} className="font-bold text-[#c8102e] underline">
-                        Buka Katalog
-                      </button>
-                    </div>
-                    <div className="grid grid-cols-1 gap-1.5">
-                      {tools.map((toolItem) => (
-                        <div key={toolItem.id} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-xl border border-rose-100">
-                          <span className="font-bold text-slate-800 truncate">{toolItem.name}</span>
-                          <span className="text-[10px] font-bold text-[#c8102e] shrink-0 ml-2">{toolItem.throughput}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="space-y-2.5 text-xs">
-                  {moduleDocs
-                    .filter(
-                      (m) =>
-                        m.menu === activeModuleMenu &&
-                        (!q ||
-                          m.title?.toLowerCase().includes(q) ||
-                          m.instrument?.toLowerCase().includes(q) ||
-                          m.desc?.toLowerCase().includes(q))
-                    )
-                    .map((item) => (
-                      <div key={item.id} className="p-3 rounded-2xl border border-rose-100 bg-rose-50/40 space-y-1.5">
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <span className="inline-block px-2 py-0.5 rounded bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold mb-1">
-                              {item.instrument}
-                            </span>
-                            <h4 className="font-extrabold text-slate-900">{item.title}</h4>
-                          </div>
-                          {isAdmin && (
-                            <div className="flex items-center gap-1 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (!requireAdmin()) return;
-                                  setEditingModuleId(item.id);
-                                  setModuleForm({
-                                    title: item.title || '',
-                                    instrument: item.instrument || '',
-                                    desc: item.desc || '',
-                                    fileName: item.fileName || '',
-                                    fileUrl: item.fileUrl || ''
-                                  });
-                                }}
-                                className="px-2 py-1 rounded-lg bg-white border border-rose-200 font-bold"
-                              >
-                                Edit
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (!requireAdmin()) return;
-                                  setModuleDocs((prev) => prev.filter((m) => m.id !== item.id));
-                                  deleteDoc(doc(db, 'portal_modules', item.id)).catch(() => {});
-                                }}
-                                className="p-1.5 rounded-lg bg-rose-100 text-[#c8102e]"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                        {item.desc && <p className="text-slate-600">{item.desc}</p>}
-                        <div className="flex items-center justify-between pt-1">
-                          <span className="text-[11px] text-slate-400 truncate">{item.fileName || 'Catatan teks teknis'}</span>
-                          {item.fileUrl && (
-                            <a
-                              href={item.fileUrl}
-                              download={item.fileName || `${item.title}.pdf`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="px-2.5 py-1 rounded-lg bg-[#c8102e] text-white font-bold text-[11px] shrink-0"
-                            >
-                              Buka / Unduh
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                </div>
-
-                {isAdmin && (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (!requireAdmin() || !moduleForm.title.trim()) return;
-                      const id = editingModuleId || `mod-${Date.now()}`;
-                      const payload = {
-                        id,
-                        menu: activeModuleMenu,
-                        title: moduleForm.title.trim(),
-                        instrument: moduleForm.instrument.trim() || 'DIRUI',
-                        desc: moduleForm.desc.trim(),
-                        fileName: moduleForm.fileName.trim(),
-                        fileUrl: moduleForm.fileUrl || ''
-                      };
-                      setModuleDocs((prev) =>
-                        editingModuleId ? prev.map((m) => (m.id === id ? payload : m)) : [payload, ...prev]
-                      );
-                      setDoc(doc(db, 'portal_modules', id), payload, { merge: true }).catch(() => {});
-                      setEditingModuleId(null);
-                      setModuleForm({ title: '', instrument: '', desc: '', fileName: '', fileUrl: '' });
-                    }}
-                    className="pt-3 border-t border-rose-200/80 space-y-2 text-xs"
-                  >
-                    <p className="font-extrabold text-[#9e0b24]">
-                      {editingModuleId ? `Edit Dokumen (${activeModuleMenu})` : `+ Upload / Tambah ke ${activeModuleMenu}`}
-                    </p>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Judul Dokumen / Materi / Berita"
-                      value={moduleForm.title}
-                      onChange={(e) => setModuleForm({ ...moduleForm, title: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Seri Alat / Kategori (mis. FUS-3000P, BCC-3900, Nasional)"
-                      value={moduleForm.instrument}
-                      onChange={(e) => setModuleForm({ ...moduleForm, instrument: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
-                    />
-                    <textarea
-                      rows={2}
-                      placeholder="Ringkasan spesifikasi / presentasi / artikel / berita..."
-                      value={moduleForm.desc}
-                      onChange={(e) => setModuleForm({ ...moduleForm, desc: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
-                    />
-                    <label className="w-full px-3 py-2 rounded-xl border border-dashed border-rose-300 bg-rose-50/60 font-bold flex items-center justify-center gap-1.5 cursor-pointer">
-                      <Upload className="w-4 h-4 text-[#c8102e]" />
-                      <span className="truncate">{moduleForm.fileName || 'Pilih File (PDF / PPT / Gambar)'}</span>
-                      <input
-                        type="file"
-                        accept=".pdf,.ppt,.pptx,.doc,.docx,image/*"
-                        onChange={(e) => {
-                          if (!requireAdmin()) {
-                            e.target.value = '';
-                            return;
-                          }
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          const reader = new FileReader();
-                          reader.onload = () => {
-                            setModuleForm((prev) => ({
-                              ...prev,
-                              fileName: file.name,
-                              fileUrl: String(reader.result || '')
-                            }));
-                          };
-                          reader.readAsDataURL(file);
-                        }}
-                        className="hidden"
-                      />
-                    </label>
-                    <div className="flex gap-2">
-                      <button type="submit" className="flex-1 py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">
-                        {editingModuleId ? 'Simpan Perubahan' : 'Upload & Publikasikan'}
-                      </button>
-                      {editingModuleId && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingModuleId(null);
-                            setModuleForm({ title: '', instrument: '', desc: '', fileName: '', fileUrl: '' });
-                          }}
-                          className="px-3 py-2.5 rounded-xl bg-rose-50 text-[#9e0b24] font-bold"
-                        >
-                          Batal
-                        </button>
-                      )}
-                    </div>
-                  </form>
-                )}
-              </section>
-            )}
-
+            {/* Pusat Video Teknis: Upload File oleh Admin & Putar/Download oleh User */}
             <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <div className="w-9 h-9 rounded-xl bg-rose-100 text-[#c8102e] flex items-center justify-center shrink-0">
-                    <MapPin className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-extrabold text-slate-900">{t.popTitle}</h3>
-                    <p className="text-[11px] text-slate-500">{t.popSub}</p>
-                  </div>
-                </div>
-                <span className="px-2.5 py-1 rounded-full bg-rose-100 text-[#9e0b24] text-[11px] font-extrabold shrink-0">
-                  {totalPopulationUnits} Unit &bull; {populationSpots.length} Wilayah
-                </span>
-              </div>
-
-              <div className="relative rounded-2xl overflow-hidden border border-rose-200 bg-gradient-to-br from-[#fff5f7] via-[#ffe4eb] to-[#ffd6e0] p-2">
-                <svg viewBox="0 0 100 85" className="w-full h-36 rounded-xl bg-white/70">
-                  <rect x="0" y="0" width="100" height="85" fill="#fff8fa" />
-                  <path d="M8 31 L20 36 L18 42 L6 36 Z" fill="#fecdd3" stroke="#fda4af" strokeWidth="0.6" />
-                  <path d="M21 66 L41 72 L40 76 L20 70 Z" fill="#fecdd3" stroke="#fda4af" strokeWidth="0.6" />
-                  <path d="M43 40 L55 43 L52 55 L41 51 Z" fill="#fecdd3" stroke="#fda4af" strokeWidth="0.6" />
-                  <path d="M55 50 L63 52 L59 66 L53 63 Z" fill="#fecdd3" stroke="#fda4af" strokeWidth="0.6" />
-                  <path d="M70 53 L87 56 L85 68 L69 64 Z" fill="#fecdd3" stroke="#fda4af" strokeWidth="0.6" />
-                  {populationSpots.map((spot) => {
-                    const isSelected = activeSpot?.id === spot.id;
-                    return (
-                      <g
-                        key={spot.id}
-                        onClick={() => setSelectedSpotId(spot.id)}
-                        className="cursor-pointer"
-                      >
-                        <circle
-                          cx={spot.x}
-                          cy={spot.y}
-                          r={isSelected ? 5.6 : 4.2}
-                          fill={isSelected ? '#9e0b24' : '#c8102e'}
-                          fillOpacity={isSelected ? 0.95 : 0.82}
-                          stroke="#ffffff"
-                          strokeWidth="1.1"
-                        />
-                        <text
-                          x={spot.x}
-                          y={spot.y + 1.1}
-                          textAnchor="middle"
-                          fill="#ffffff"
-                          fontSize="2.7"
-                          fontWeight="bold"
-                        >
-                          {spot.units}
-                        </text>
-                      </g>
-                    );
-                  })}
-                </svg>
-
-                {activeSpot && (
-                  <div className="mt-2 p-2.5 rounded-xl bg-white border border-rose-200 text-xs flex items-start justify-between gap-2">
-                    <div className="min-w-0 space-y-0.5">
-                      <p className="font-extrabold text-[#9e0b24] truncate">{activeSpot.region}</p>
-                      <p className="text-[11px] text-slate-600 truncate">Alat: {activeSpot.models}</p>
-                      {activeSpot.facilities && (
-                        <p className="text-[11px] text-slate-500 truncate">Lokasi: {activeSpot.facilities}</p>
-                      )}
-                      {activeSpot.distributor && (
-                        <p className="text-[11px] text-slate-400 truncate">Distributor: {activeSpot.distributor}</p>
-                      )}
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full bg-[#c8102e] text-white text-[10px] font-extrabold shrink-0">
-                      {activeSpot.units} Unit
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex flex-wrap gap-1.5">
-                {populationSpots.map((spot) => (
-                  <button
-                    key={spot.id}
-                    type="button"
-                    onClick={() => setSelectedSpotId(spot.id)}
-                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold border transition ${
-                      activeSpot?.id === spot.id
-                        ? 'bg-[#c8102e] text-white border-[#c8102e]'
-                        : 'bg-rose-50/80 text-slate-700 border-rose-200'
-                    }`}
-                  >
-                    {spot.region} ({spot.units})
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <div className="w-9 h-9 rounded-xl bg-rose-100 text-[#c8102e] flex items-center justify-center shrink-0">
-                    <Activity className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-extrabold text-slate-900">{t.installTitle}</h3>
-                    <p className="text-[11px] text-slate-500">{t.installSub}</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => { setSelectedSchemaId('log_instalasi_rs'); setActiveNav('admin'); setAdminSubTab('db_manual'); }}
-                  className="text-xs font-bold text-[#c8102e] underline shrink-0"
-                >
-                  Kelola Data
-                </button>
-              </div>
-
-              <div className="space-y-2.5 text-xs">
-                {filteredInstalls.slice(0, 4).map((rec) => {
-                  const val = rec.values || {};
-                  const statusText = val.Status || 'Proses Instalasi';
-                  const pct = getInstallProgress(statusText);
-                  return (
-                    <div key={rec.id} className="p-3 rounded-2xl bg-rose-50/50 border border-rose-200/80 space-y-1.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="font-extrabold text-slate-900 truncate">
-                            {val['Rumah Sakit / Lab'] || 'Fasilitas Kesehatan'}
-                          </p>
-                          <p className="text-[11px] text-slate-500 truncate">
-                            {val['Tipe Alat'] || 'DIRUI'} &bull; {val['Kota / Provinsi'] || '-'}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleCycleInstallStatus(rec)}
-                          title={isAdmin ? 'Klik untuk ubah status progres' : statusText}
-                          className="px-2 py-0.5 rounded-full bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold shrink-0"
-                        >
-                          {statusText} ({pct}%)
-                        </button>
-                      </div>
-                      <div className="w-full h-2 rounded-full bg-rose-100 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#c8102e] to-[#e11d48] transition-all"
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-
-            <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <div className="w-9 h-9 rounded-xl bg-rose-100 text-[#c8102e] flex items-center justify-center shrink-0">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-10 h-10 rounded-2xl bg-rose-100 text-[#c8102e] flex items-center justify-center shrink-0">
                     <Video className="w-5 h-5" />
                   </div>
                   <div>
@@ -1747,13 +1447,14 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="space-y-2.5 text-xs">
+              <div className="space-y-3 text-xs">
                 {filteredVideos.map((vid) => {
-                  const embedSrc = getEmbedUrl(vid.videoUrl);
+                  const playableSrc = vid.videoUrl || '';
+                  const downloadName = vid.fileName || `${vid.title.replace(/\s+/g, '_')}.mp4`;
                   return (
-                    <div key={vid.id} className="p-3 rounded-2xl border border-rose-200/80 bg-rose-50/40 space-y-2">
+                    <div key={vid.id} className="p-3.5 rounded-2xl border border-rose-200/80 bg-rose-50/40 space-y-2.5">
                       <div className="flex items-start justify-between gap-2">
-                        <div>
+                        <div className="min-w-0">
                           <div className="flex items-center gap-1.5 mb-1">
                             <span className="px-2 py-0.5 rounded bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold">
                               {vid.instrument}
@@ -1761,52 +1462,59 @@ export default function App() {
                             <span className="text-[10px] font-bold text-slate-400">{vid.duration}</span>
                           </div>
                           <h4 className="font-extrabold text-slate-900">{vid.title}</h4>
+                          <p className="text-[11px] text-slate-500 truncate mt-0.5">File: {downloadName}</p>
                         </div>
-                        {isAdmin && (
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (!requireAdmin()) return;
-                                setEditingVideoId(vid.id);
-                                setVideoForm({
-                                  type: vid.type || videoTab,
-                                  instrument: vid.instrument || '',
-                                  title: vid.title || '',
-                                  duration: vid.duration || '05:00',
-                                  videoUrl: vid.videoUrl || '',
-                                  summary: vid.summary || ''
-                                });
-                              }}
-                              className="px-2 py-1 rounded-lg bg-white border border-rose-200 font-bold"
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {playableSrc && (
+                            <a
+                              href={playableSrc}
+                              download={downloadName}
+                              className="px-2.5 py-1.5 rounded-xl bg-[#c8102e] text-white font-bold text-[11px] inline-flex items-center gap-1"
                             >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (!requireAdmin()) return;
-                                setVideoGuides((prev) => prev.filter((item) => item.id !== vid.id));
-                                deleteDoc(doc(db, 'portal_video_guides', vid.id)).catch(() => {});
-                              }}
-                              className="p-1.5 rounded-lg bg-rose-100 text-[#c8102e]"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        )}
+                              <Download className="w-3.5 h-3.5" /> Unduh
+                            </a>
+                          )}
+                          {isAdmin && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!requireAdmin()) return;
+                                  setEditingVideoId(vid.id);
+                                  setVideoForm({
+                                    type: vid.type || videoTab,
+                                    instrument: vid.instrument || '',
+                                    title: vid.title || '',
+                                    duration: vid.duration || '05:00',
+                                    fileName: vid.fileName || '',
+                                    videoUrl: vid.videoUrl || '',
+                                    summary: vid.summary || ''
+                                  });
+                                }}
+                                className="px-2 py-1.5 rounded-xl bg-white border border-rose-200 font-bold text-[11px]"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!requireAdmin()) return;
+                                  setVideoGuides((prev) => prev.filter((item) => item.id !== vid.id));
+                                  deleteDoc(doc(db, 'portal_video_guides', vid.id)).catch(() => {});
+                                }}
+                                className="p-1.5 rounded-xl bg-rose-100 text-[#c8102e]"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </div>
 
-                      {embedSrc ? (
-                        <iframe
-                          src={embedSrc}
-                          title={vid.title}
-                          className="w-full h-44 rounded-xl border border-rose-200 bg-black"
-                          allowFullScreen
-                        />
-                      ) : vid.videoUrl ? (
+                      {playableSrc ? (
                         <video
-                          src={vid.videoUrl}
+                          src={playableSrc}
                           controls
                           className="w-full h-44 rounded-xl border border-rose-200 bg-black"
                         />
@@ -1814,22 +1522,26 @@ export default function App() {
                         <div className="p-3 rounded-xl bg-white border border-dashed border-rose-200 flex items-center gap-2 text-slate-500">
                           <PlayCircle className="w-5 h-5 text-[#c8102e] shrink-0" />
                           <span className="text-[11px]">
-                            Tautan video belum diisi — admin dapat menambahkan URL MP4 atau YouTube di bawah.
+                            Belum ada file video diunggah. Admin dapat mengunggah file video dari perangkat di bawah.
                           </span>
                         </div>
                       )}
 
-                      {vid.summary && <p className="text-slate-600">{vid.summary}</p>}
+                      {vid.summary && <p className="text-slate-600 leading-relaxed">{vid.summary}</p>}
                     </div>
                   );
                 })}
               </div>
 
+              {/* Form Upload File Video Khusus Admin */}
               {isAdmin && (
                 <form onSubmit={handleSaveVideoGuide} className="pt-3 border-t border-rose-200/80 space-y-2 text-xs">
                   <p className="font-extrabold text-[#9e0b24]">
-                    {editingVideoId ? 'Edit Panduan Video' : `+ Tambah Video (${videoTab === 'installation' ? 'Instalasi' : 'Troubleshooting'})`}
+                    {editingVideoId ? 'Edit File Video Panduan' : `+ Upload File Video (${videoTab === 'installation' ? 'Instalasi' : 'Troubleshooting'})`}
                   </p>
+                  {videoStatusMsg && (
+                    <p className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 font-semibold">{videoStatusMsg}</p>
+                  )}
                   <div className="grid grid-cols-2 gap-2">
                     <select
                       value={videoForm.type}
@@ -1856,13 +1568,16 @@ export default function App() {
                       onChange={(e) => setVideoForm({ ...videoForm, instrument: e.target.value })}
                       className="px-3 py-2 rounded-xl border border-rose-200 bg-white"
                     />
-                    <input
-                      type="text"
-                      placeholder="URL Video (YouTube / .mp4)"
-                      value={videoForm.videoUrl}
-                      onChange={(e) => setVideoForm({ ...videoForm, videoUrl: e.target.value })}
-                      className="px-3 py-2 rounded-xl border border-rose-200 bg-white"
-                    />
+                    <label className="px-3 py-2 rounded-xl border border-dashed border-rose-300 bg-rose-50/70 font-bold flex items-center justify-center gap-1.5 cursor-pointer truncate">
+                      <Upload className="w-4 h-4 text-[#c8102e] shrink-0" />
+                      <span className="truncate">{videoForm.fileName || 'Pilih File Video (.mp4/.mov)'}</span>
+                      <input
+                        type="file"
+                        accept="video/*"
+                        onChange={handleVideoFileUpload}
+                        className="hidden"
+                      />
+                    </label>
                   </div>
                   <input
                     type="text"
@@ -1881,7 +1596,7 @@ export default function App() {
                   />
                   <div className="flex gap-2">
                     <button type="submit" className="flex-1 py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">
-                      {editingVideoId ? 'Simpan Perubahan Video' : 'Simpan Video Panduan'}
+                      {editingVideoId ? 'Simpan Perubahan Video' : 'Simpan & Publikasikan Video'}
                     </button>
                     {editingVideoId && (
                       <button
@@ -1893,6 +1608,7 @@ export default function App() {
                             instrument: 'FUS-3000P',
                             title: '',
                             duration: '05:00',
+                            fileName: '',
                             videoUrl: '',
                             summary: ''
                           });
@@ -1907,38 +1623,240 @@ export default function App() {
               )}
             </section>
 
-            <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-3">
+            {/* Kartu Tanya Jawab & Gemini AI */}
+            <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-2.5">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#9e0b24] uppercase">
-                  <Database className="w-4 h-4 text-[#c8102e]" />
-                  <span>DATABASE KUSTOM MANUAL ({schemas.length} TABEL)</span>
-                </div>
-                <button onClick={() => { setActiveNav('admin'); setAdminSubTab('db_manual'); }} className="text-xs font-bold text-[#c8102e] underline">Buka Data</button>
+                <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase text-[#c8102e]">
+                  <Sparkles className="w-3.5 h-3.5" /> FORUM TANYA &amp; GEMINI AI
+                </span>
+                <span className="text-[11px] font-bold text-slate-500">{forumPosts.length} Diskusi</span>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {schemas.map((sc) => {
-                  const cnt = records.filter((r) => r.schemaId === sc.id).length;
-                  return (
-                    <button key={sc.id} onClick={() => { setSelectedSchemaId(sc.id); setActiveNav('admin'); setAdminSubTab('db_manual'); }} className="px-3.5 py-2 rounded-full border border-rose-200 bg-rose-50/70 text-xs font-bold text-slate-800">
-                      {sc.tableName} ({cnt})
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-
-            <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-2">
-              <span className="inline-block text-[10px] font-extrabold uppercase text-[#c8102e]">FORUM TANYA</span>
-              <h3 className="text-base font-extrabold text-slate-900">Ada pertanyaan?</h3>
-              <p className="text-xs text-slate-500">Soal alat atau kasus lapangan DIRUI</p>
+              <h3 className="text-base font-extrabold text-slate-900">Ada kendala alat atau pertanyaan aplikasi?</h3>
+              <p className="text-xs text-slate-500">
+                Terbuka untuk semua user, dijawab otomatis oleh Gemini AI dan didampingi {MANAGER_PROFILE.fullName}.
+              </p>
               <div className="flex items-center justify-between pt-1 text-xs">
-                <button onClick={() => setActiveNav('forum')} className="font-extrabold text-[#c8102e]">Tanya &rarr;</button>
-                <span className="text-slate-400">{t.serviceManagerLabel}: {MANAGER_PROFILE.fullName}</span>
+                <button
+                  type="button"
+                  onClick={() => setActiveNav('forum')}
+                  className="font-extrabold text-[#c8102e]"
+                >
+                  Buka Forum Tanya Jawab &rarr;
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAskModal(true)}
+                  className="px-3 py-1.5 rounded-xl bg-[#c8102e] text-white font-bold"
+                >
+                  + Buat Pertanyaan
+                </button>
               </div>
             </section>
           </>
         )}
 
+        {/* LAYAR TERPISAH UNTUK SETIAP MENU UTAMA */}
+        {activeNav === 'module_page' && (
+          <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200 space-y-4">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-rose-100">
+              <button
+                type="button"
+                onClick={() => setActiveNav('home')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 text-[#c8102e] text-xs font-extrabold"
+              >
+                <ArrowLeft className="w-4 h-4" /> Kembali
+              </button>
+              <span className="text-[11px] font-extrabold uppercase text-[#9e0b24]">{t.appName}</span>
+            </div>
+
+            <div>
+              <h2 className="text-lg font-extrabold text-slate-900">{activeModuleMenu || 'Modul DIRUI'}</h2>
+              <p className="text-xs text-slate-500">Halaman khusus materi, dokumen, dan referensi {activeModuleMenu}</p>
+            </div>
+
+            {activeModuleMenu === 'Master Product' && (
+              <div className="p-3 rounded-2xl bg-rose-50/70 border border-rose-200/80 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-extrabold text-[#9e0b24]">Daftar Seri Katalog ({tools.length} Alat)</span>
+                  <button type="button" onClick={() => setActiveNav('catalog')} className="font-bold text-[#c8102e] underline">
+                    Lihat Katalog
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 gap-1.5">
+                  {tools.map((toolItem) => (
+                    <div key={toolItem.id} className="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-rose-100">
+                      <span className="font-bold text-slate-800 truncate">{toolItem.name}</span>
+                      <span className="text-[10px] font-bold text-[#c8102e] shrink-0 ml-2">{toolItem.throughput}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2.5 text-xs">
+              {moduleDocs
+                .filter(
+                  (m) =>
+                    m.menu === activeModuleMenu &&
+                    (!q ||
+                      m.title?.toLowerCase().includes(q) ||
+                      m.instrument?.toLowerCase().includes(q) ||
+                      m.desc?.toLowerCase().includes(q))
+                )
+                .map((item) => (
+                  <div key={item.id} className="p-3.5 rounded-2xl border border-rose-100 bg-rose-50/40 space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="inline-block px-2 py-0.5 rounded bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold mb-1">
+                          {item.instrument}
+                        </span>
+                        <h4 className="font-extrabold text-slate-900">{item.title}</h4>
+                      </div>
+                      {isAdmin && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!requireAdmin()) return;
+                              setEditingModuleId(item.id);
+                              setModuleForm({
+                                menu: item.menu || activeModuleMenu,
+                                title: item.title || '',
+                                instrument: item.instrument || '',
+                                desc: item.desc || '',
+                                fileName: item.fileName || '',
+                                fileUrl: item.fileUrl || ''
+                              });
+                            }}
+                            className="px-2 py-1 rounded-lg bg-white border border-rose-200 font-bold"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!requireAdmin()) return;
+                              setModuleDocs((prev) => prev.filter((m) => m.id !== item.id));
+                              deleteDoc(doc(db, 'portal_modules', item.id)).catch(() => {});
+                            }}
+                            className="p-1.5 rounded-lg bg-rose-100 text-[#c8102e]"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    {item.desc && <p className="text-slate-600">{item.desc}</p>}
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-[11px] text-slate-400 truncate">{item.fileName || 'Catatan teks teknis'}</span>
+                      {item.fileUrl && (
+                        <a
+                          href={item.fileUrl}
+                          download={item.fileName || `${item.title}.pdf`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-2.5 py-1 rounded-lg bg-[#c8102e] text-white font-bold text-[11px] shrink-0"
+                        >
+                          Unduh
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ))}
+            </div>
+
+            {isAdmin && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!requireAdmin() || !moduleForm.title.trim()) return;
+                  const targetMenu = activeModuleMenu || moduleForm.menu;
+                  const id = editingModuleId || `mod-${Date.now()}`;
+                  const payload = {
+                    id,
+                    menu: targetMenu,
+                    title: moduleForm.title.trim(),
+                    instrument: moduleForm.instrument.trim() || 'DIRUI',
+                    desc: moduleForm.desc.trim(),
+                    fileName: moduleForm.fileName.trim(),
+                    fileUrl: moduleForm.fileUrl || ''
+                  };
+                  setModuleDocs((prev) =>
+                    editingModuleId ? prev.map((m) => (m.id === id ? payload : m)) : [payload, ...prev]
+                  );
+                  setDoc(doc(db, 'portal_modules', id), payload, { merge: true }).catch(() => {});
+                  setEditingModuleId(null);
+                  setModuleForm({
+                    menu: targetMenu,
+                    title: '',
+                    instrument: '',
+                    desc: '',
+                    fileName: '',
+                    fileUrl: ''
+                  });
+                }}
+                className="pt-3 border-t border-rose-200/80 space-y-2 text-xs"
+              >
+                <p className="font-extrabold text-[#9e0b24]">
+                  {editingModuleId ? `Edit Dokumen (${activeModuleMenu})` : `+ Upload / Tambah ke ${activeModuleMenu}`}
+                </p>
+                <input
+                  type="text"
+                  required
+                  placeholder="Judul Dokumen / Materi / Berita"
+                  value={moduleForm.title}
+                  onChange={(e) => setModuleForm({ ...moduleForm, title: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                />
+                <input
+                  type="text"
+                  placeholder="Seri Alat / Kategori (mis. FUS-3000P, BCC-3900)"
+                  value={moduleForm.instrument}
+                  onChange={(e) => setModuleForm({ ...moduleForm, instrument: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                />
+                <textarea
+                  rows={2}
+                  placeholder="Ringkasan spesifikasi / presentasi / artikel / berita..."
+                  value={moduleForm.desc}
+                  onChange={(e) => setModuleForm({ ...moduleForm, desc: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                />
+                <label className="w-full px-3 py-2 rounded-xl border border-dashed border-rose-300 bg-rose-50/60 font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                  <Upload className="w-4 h-4 text-[#c8102e]" />
+                  <span className="truncate">{moduleForm.fileName || 'Pilih File (PDF / PPT / DOC / Gambar)'}</span>
+                  <input
+                    type="file"
+                    accept=".pdf,.ppt,.pptx,.doc,.docx,image/*"
+                    onChange={(e) => {
+                      if (!requireAdmin()) {
+                        e.target.value = '';
+                        return;
+                      }
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        setModuleForm((prev) => ({
+                          ...prev,
+                          fileName: file.name,
+                          fileUrl: String(reader.result || '')
+                        }));
+                      };
+                      reader.readAsDataURL(file);
+                    }}
+                    className="hidden"
+                  />
+                </label>
+                <button type="submit" className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">
+                  {editingModuleId ? 'Simpan Perubahan' : 'Upload & Publikasikan'}
+                </button>
+              </form>
+            )}
+          </section>
+        )}
+
+        {/* KATALOG */}
         {activeNav === 'catalog' && (
           <div className="space-y-3.5">
             <div className="flex items-center justify-between gap-2 pt-1">
@@ -1946,18 +1864,40 @@ export default function App() {
                 <h2 className="text-lg font-extrabold text-slate-900">Katalog Instrumen DIRUI</h2>
                 <p className="text-xs text-slate-600">{filteredTools.length} seri instrumen</p>
               </div>
-              <button onClick={openAddTool} className="bg-[#c8102e] text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1">
-                <Plus className="w-3.5 h-3.5" /><span>Tambah Alat</span>
-              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={openAddTool}
+                  className="bg-[#c8102e] text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" /><span>Tambah Alat</span>
+                </button>
+              )}
             </div>
             {filteredTools.map((tool) => (
               <div key={tool.id} className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="px-2.5 py-0.5 rounded-md bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold uppercase">{tool.group}</span>
-                  <div className="flex items-center gap-1.5">
-                    <button onClick={() => openEditTool(tool)} className="px-2.5 py-1 rounded-lg bg-rose-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1"><Edit3 className="w-3 h-3" /> Edit</button>
-                    <button onClick={() => handleDeleteTool(tool.id)} className="p-1.5 rounded-lg bg-rose-100 text-[#c8102e]"><Trash2 className="w-3.5 h-3.5" /></button>
-                  </div>
+                  <span className="px-2.5 py-0.5 rounded-md bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold uppercase">
+                    {tool.group}
+                  </span>
+                  {isAdmin && (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openEditTool(tool)}
+                        className="px-2.5 py-1 rounded-lg bg-rose-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1"
+                      >
+                        <Edit3 className="w-3 h-3" /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteTool(tool.id)}
+                        className="p-1.5 rounded-lg bg-rose-100 text-[#c8102e]"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </div>
                 <div>
                   <h3 className="text-base font-extrabold text-slate-900">{tool.name}</h3>
@@ -1978,58 +1918,201 @@ export default function App() {
           </div>
         )}
 
+        {/* FORUM TANYA JAWAB TERBUKA + GEMINI AI + LAMPIRAN DOKUMEN & FOTO */}
         {activeNav === 'forum' && (
           <div className="space-y-3.5">
             <div className="flex items-center justify-between gap-2 pt-1">
               <div>
-                <h2 className="text-lg font-extrabold text-slate-900">Forum Tanya &amp; Kasus Teknis</h2>
-                <p className="text-xs text-slate-600">Diskusi tim teknis &amp; partner</p>
+                <h2 className="text-lg font-extrabold text-slate-900">Forum Tanya Jawab &amp; AI</h2>
+                <p className="text-xs text-slate-600">Terbuka untuk semua user • Auto-jawab Gemini AI</p>
               </div>
-              <button onClick={() => setShowAskModal(true)} className="bg-[#c8102e] text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setShowAskModal(true)}
+                className="bg-[#c8102e] text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1"
+              >
                 <Plus className="w-3.5 h-3.5" /><span>Tanya</span>
               </button>
             </div>
+
             <div className="flex items-center gap-2 overflow-x-auto pb-1">
               {['Semua', 'Urinalysis', 'Hematology', 'Clinical Chemistry'].map((cat) => (
-                <button key={cat} onClick={() => setForumFilter(cat)} className={`px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 ${forumFilter === cat ? 'bg-[#c8102e] text-white' : 'bg-white/95 text-slate-700 border border-rose-200'}`}>
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setForumFilter(cat)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 ${
+                    forumFilter === cat
+                      ? 'bg-[#c8102e] text-white'
+                      : 'bg-white/95 text-slate-700 border border-rose-200'
+                  }`}
+                >
                   {cat}
                 </button>
               ))}
             </div>
-            {filteredForum.map((fp) => (
-              <div key={fp.id} className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="px-2.5 py-0.5 rounded-md bg-rose-100 text-[#9e0b24] font-extrabold text-[11px]">{fp.instrument}</span>
-                  <span className="text-slate-400 text-[11px]">{fp.location}</span>
-                </div>
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-900">{fp.title}</h3>
-                  {fp.body && <p className="text-xs text-slate-600 mt-1">{fp.body}</p>}
-                  <p className="text-[11px] text-slate-400 mt-1.5">{fp.authorLine}</p>
-                </div>
-                {fp.reply && (
-                  <div className="rounded-2xl bg-rose-50/70 border border-rose-200/80 p-3 space-y-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-extrabold text-slate-900">{fp.managerName}</span>
-                      <span className="px-2 py-0.5 rounded bg-[#c8102e] text-white text-[10px] font-bold">{fp.managerRole}</span>
-                    </div>
-                    <p className="text-xs text-slate-700">{fp.reply}</p>
+
+            {filteredForum.map((fp) => {
+              const draftAtts = replyAttachments[fp.id] || [];
+              return (
+                <div key={fp.id} className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="px-2.5 py-0.5 rounded-md bg-rose-100 text-[#9e0b24] font-extrabold text-[11px]">
+                      {fp.instrument}
+                    </span>
+                    <span className="text-slate-400 text-[11px] truncate ml-2">{fp.location}</span>
                   </div>
-                )}
-                <div className="flex items-center gap-2">
-                  <input type="text" value={replyDrafts[fp.id] || ''} onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [fp.id]: e.target.value }))} placeholder={`Balas sebagai ${currentUser ? userProfile.fullName : MANAGER_PROFILE.fullName}...`} className="flex-1 px-3.5 py-2 rounded-full border border-rose-200 bg-rose-50/50 text-xs" />
-                  <button onClick={() => handleSendReply(fp.id)} className="w-9 h-9 rounded-full bg-[#c8102e] text-white flex items-center justify-center shrink-0"><Send className="w-4 h-4" /></button>
+
+                  <div>
+                    <h3 className="text-sm font-extrabold text-slate-900">{fp.title}</h3>
+                    {fp.body && <p className="text-xs text-slate-600 mt-1">{fp.body}</p>}
+                    <p className="text-[11px] text-slate-400 mt-1.5">{fp.authorLine}</p>
+                  </div>
+
+                  {/* Lampiran pada Pertanyaan */}
+                  {fp.attachments?.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {fp.attachments.map((att) => (
+                        <div key={att.id} className="rounded-xl border border-rose-200 bg-rose-50/60 p-2 text-[11px]">
+                          {att.kind === 'image' && att.dataUrl ? (
+                            <img src={att.dataUrl} alt={att.name} className="w-28 h-20 object-cover rounded-lg mb-1" />
+                          ) : null}
+                          <div className="flex items-center gap-1.5 font-semibold text-slate-700">
+                            <Paperclip className="w-3.5 h-3.5 text-[#c8102e]" />
+                            <span className="truncate max-w-[160px]">{att.name}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Jawaban Otomatis Gemini AI */}
+                  {fp.aiReply && (
+                    <div className="rounded-2xl bg-rose-50/80 border border-rose-200 p-3 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <Sparkles className="w-3.5 h-3.5 text-[#c8102e]" />
+                          <span className="text-xs font-extrabold text-[#9e0b24]">Gemini AI Assistant</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleTriggerAiReply(fp)}
+                          disabled={aiThinkingId === fp.id}
+                          className="text-[10px] font-bold text-[#c8102e] underline"
+                        >
+                          {aiThinkingId === fp.id ? 'Memproses...' : 'Jawab Ulang AI'}
+                        </button>
+                      </div>
+                      <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-line">{fp.aiReply}</p>
+                    </div>
+                  )}
+
+                  {/* Balasan Semua User */}
+                  {(fp.replies || []).length > 0 && (
+                    <div className="space-y-2">
+                      {(fp.replies || []).map((rep) => (
+                        <div key={rep.id} className="rounded-2xl bg-slate-50 border border-rose-100 p-3 space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-xs font-extrabold text-slate-900">{rep.authorName}</span>
+                              <span className="px-2 py-0.5 rounded bg-[#c8102e] text-white text-[10px] font-bold">
+                                {rep.authorRole}
+                              </span>
+                            </div>
+                            <span className="text-[10px] text-slate-400">{rep.createdAt}</span>
+                          </div>
+                          <p className="text-xs text-slate-700">{rep.text}</p>
+                          {rep.attachments?.length > 0 && (
+                            <div className="flex flex-wrap gap-2 pt-1">
+                              {rep.attachments.map((att) => (
+                                <div key={att.id} className="rounded-xl border border-rose-200 bg-white p-1.5 text-[11px]">
+                                  {att.kind === 'image' && att.dataUrl && (
+                                    <img src={att.dataUrl} alt={att.name} className="w-24 h-16 object-cover rounded-lg mb-1" />
+                                  )}
+                                  <span className="font-semibold text-slate-700 inline-flex items-center gap-1">
+                                    <Paperclip className="w-3 h-3 text-[#c8102e]" /> {att.name}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {draftAtts.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 text-[11px]">
+                      {draftAtts.map((att) => (
+                        <span key={att.id} className="px-2.5 py-1 rounded-full bg-rose-100 text-[#9e0b24] font-bold inline-flex items-center gap-1">
+                          {att.name}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setReplyAttachments((prev) => ({
+                                ...prev,
+                                [fp.id]: (prev[fp.id] || []).filter((x) => x.id !== att.id)
+                              }))
+                            }
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Input Balasan Terbuka untuk Siapa Pun + Lampiran Dokumen & Foto */}
+                  <div className="flex items-center gap-1.5">
+                    <label
+                      className="w-9 h-9 rounded-full bg-rose-50 hover:bg-rose-100 text-[#c8102e] flex items-center justify-center shrink-0 cursor-pointer border border-rose-200"
+                      title="Lampirkan Foto atau Dokumen"
+                    >
+                      <Paperclip className="w-4 h-4" />
+                      <input
+                        type="file"
+                        multiple
+                        accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"
+                        onChange={async (e) => {
+                          const files = Array.from(e.target.files || []);
+                          const loaded = await Promise.all(files.map(readFileAsAttachment));
+                          setReplyAttachments((prev) => ({
+                            ...prev,
+                            [fp.id]: [...(prev[fp.id] || []), ...loaded]
+                          }));
+                          e.target.value = '';
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+                    <input
+                      type="text"
+                      value={replyDrafts[fp.id] || ''}
+                      onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [fp.id]: e.target.value }))}
+                      placeholder={`Balas sebagai ${userProfile.fullName}...`}
+                      className="flex-1 px-3.5 py-2 rounded-full border border-rose-200 bg-rose-50/50 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleSendReply(fp.id)}
+                      className="w-9 h-9 rounded-full bg-[#c8102e] text-white flex items-center justify-center shrink-0"
+                    >
+                      <Send className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
+        {/* KELOLA KONTEN (PENGGANTI ADMIN/DB AGAR JELAS FUNGSINYA) */}
         {activeNav === 'admin' && !isAdmin && (
           <section className="bg-white/95 rounded-3xl p-5 shadow-sm border border-rose-200/80 space-y-3 text-center">
-            <h2 className="text-base font-extrabold text-slate-900">Akses Khusus Administrator</h2>
+            <SlidersHorizontal className="w-7 h-7 text-[#c8102e] mx-auto" />
+            <h2 className="text-base font-extrabold text-slate-900">Kelola Konten (Khusus Admin)</h2>
             <p className="text-xs text-slate-500">
-              Halaman Admin &amp; Database Manual hanya dapat diakses oleh <strong>Aziz Subarkah</strong> (Service Manager).
+              Menu ini digunakan untuk mengunggah video panduan, mengelola katalog alat, materi modul, dan jadwal aplikasi oleh <strong>{MANAGER_PROFILE.fullName}</strong>.
             </p>
             <button
               type="button"
@@ -2050,12 +2133,12 @@ export default function App() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <span className="inline-block px-2.5 py-0.5 rounded-full bg-white/20 text-[10px] font-extrabold uppercase mb-1.5">
-                    SUPER ADMIN • SERVICE MANAGER
+                    SERVICE MANAGER • KELOLA KONTEN
                   </span>
-                  <h2 className="text-base font-extrabold">{userProfile.fullName} &ndash; Database &amp; CMS Studio</h2>
-                  <p className="text-xs text-rose-100 mt-0.5">Buat tabel manual, tambah/edit data, &amp; ganti logo DIRUI</p>
+                  <h2 className="text-base font-extrabold">{userProfile.fullName} &ndash; Kelola Konten DIRUI</h2>
+                  <p className="text-xs text-rose-100 mt-0.5">Upload file video, kelola katalog, materi menu, jadwal &amp; logo</p>
                 </div>
-                <Database className="w-5 h-5 text-pink-200 shrink-0" />
+                <SlidersHorizontal className="w-5 h-5 text-pink-200 shrink-0" />
               </div>
               <div className="bg-[#7a071b]/65 border border-white/15 rounded-2xl p-2.5 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
@@ -2073,126 +2156,119 @@ export default function App() {
 
             <div className="flex items-center gap-2 overflow-x-auto pb-1">
               {[
-                { id: 'db_manual', label: 'Database Manual', icon: Database },
-                { id: 'katalog_cms', label: 'Katalog Alat', icon: FlaskConical },
+                { id: 'video_cms', label: `Video (${videoGuides.length})`, icon: Video },
+                { id: 'katalog_cms', label: `Katalog (${tools.length})`, icon: FlaskConical },
                 { id: 'users_cms', label: `Users (${usersList.length})`, icon: User },
-                { id: 'training_cms', label: `Booking (${bookingList.length})`, icon: ShieldCheck },
-                { id: 'berita_cms', label: 'Berita/SOP', icon: FolderOpen }
+                { id: 'training_cms', label: `Jadwal (${bookingList.length})`, icon: GraduationCap },
+                { id: 'berita_cms', label: 'Materi Menu', icon: FolderOpen }
               ].map((tab) => {
                 const Icon = tab.icon;
                 const active = adminSubTab === tab.id;
                 return (
-                  <button key={tab.id} onClick={() => setAdminSubTab(tab.id)} className={`px-3.5 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 shrink-0 ${active ? 'bg-[#c8102e] text-white' : 'bg-white/95 text-slate-700 border border-rose-200'}`}>
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setAdminSubTab(tab.id)}
+                    className={`px-3.5 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 shrink-0 ${
+                      active ? 'bg-[#c8102e] text-white' : 'bg-white/95 text-slate-700 border border-rose-200'
+                    }`}
+                  >
                     <Icon className="w-3.5 h-3.5" /><span>{tab.label}</span>
                   </button>
                 );
               })}
             </div>
 
-            {adminSubTab === 'db_manual' && (
-              <div className="space-y-4">
-                <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="text-sm font-extrabold text-slate-900">Manual Database &amp; Schema Builder</h3>
-                      <p className="text-xs text-slate-500 mt-0.5">Buat tabel baru, tambah kolom, &amp; kelola data</p>
-                    </div>
-                    <button onClick={() => setShowCreateTable((v) => !v)} className="bg-[#c8102e] text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1 shrink-0">
-                      <Plus className="w-3.5 h-3.5" /><span>Buat Tabel Baru</span>
-                    </button>
+            {adminSubTab === 'video_cms' && (
+              <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200 space-y-3 text-xs">
+                <h3 className="text-sm font-extrabold">Upload &amp; Kelola File Video</h3>
+                <form onSubmit={handleSaveVideoGuide} className="space-y-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      value={videoForm.type}
+                      onChange={(e) => setVideoForm({ ...videoForm, type: e.target.value })}
+                      className="px-3 py-2 rounded-xl border border-rose-200 bg-white font-semibold"
+                    >
+                      <option value="installation">Video Instalasi</option>
+                      <option value="troubleshooting">Video Troubleshooting</option>
+                    </select>
+                    <input
+                      type="text"
+                      placeholder="Durasi (mis. 05:30)"
+                      value={videoForm.duration}
+                      onChange={(e) => setVideoForm({ ...videoForm, duration: e.target.value })}
+                      className="px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                    />
                   </div>
-
-                  {showCreateTable && (
-                    <form onSubmit={handleCreateNewTable} className="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-2.5 text-xs">
-                      <input type="text" required placeholder="Nama Tabel" value={newTableTitle} onChange={(e) => setNewTableTitle(e.target.value)} className="w-full px-3 py-2 rounded-xl border bg-white" />
-                      <input type="text" placeholder="Nama Collection" value={newTableCollection} onChange={(e) => setNewTableCollection(e.target.value)} className="w-full px-3 py-2 rounded-xl border bg-white" />
-                      <input type="text" required placeholder="Kolom pisahkan koma" value={newTableColsRaw} onChange={(e) => setNewTableColsRaw(e.target.value)} className="w-full px-3 py-2 rounded-xl border bg-white" />
-                      <button type="submit" className="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-bold">Simpan Tabel</button>
-                    </form>
-                  )}
-
-                  <div className="flex items-center gap-2 overflow-x-auto pt-1">
-                    {schemas.map((sc) => {
-                      const sel = activeSchema?.id === sc.id;
-                      const cnt = records.filter((r) => r.schemaId === sc.id).length;
-                      return (
-                        <button key={sc.id} onClick={() => setSelectedSchemaId(sc.id)} className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 border ${sel ? 'bg-white text-[#9e0b24] border-[#c8102e]' : 'bg-white text-slate-600 border-rose-200'}`}>
-                          {sc.tableName} ({cnt})
-                        </button>
-                      );
-                    })}
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      required
+                      placeholder="Seri Alat (mis. FUS-3000P)"
+                      value={videoForm.instrument}
+                      onChange={(e) => setVideoForm({ ...videoForm, instrument: e.target.value })}
+                      className="px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                    />
+                    <label className="px-3 py-2 rounded-xl border border-dashed border-rose-300 bg-rose-50/70 font-bold flex items-center justify-center gap-1.5 cursor-pointer truncate">
+                      <Upload className="w-4 h-4 text-[#c8102e] shrink-0" />
+                      <span className="truncate">{videoForm.fileName || 'Pilih File Video'}</span>
+                      <input type="file" accept="video/*" onChange={handleVideoFileUpload} className="hidden" />
+                    </label>
                   </div>
-                </section>
-
-                {activeSchema && (
-                  <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-[11px] font-mono text-slate-400">collection: {activeSchema.collectionName}</p>
-                        <h4 className="text-base font-extrabold text-slate-900">{activeSchema.tableName}</h4>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Judul Panduan Video"
+                    value={videoForm.title}
+                    onChange={(e) => setVideoForm({ ...videoForm, title: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                  />
+                  <textarea
+                    rows={2}
+                    placeholder="Ringkasan langkah..."
+                    value={videoForm.summary}
+                    onChange={(e) => setVideoForm({ ...videoForm, summary: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                  />
+                  <button type="submit" className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">
+                    Simpan Video
+                  </button>
+                </form>
+                <div className="space-y-2 pt-2">
+                  {videoGuides.map((vid) => (
+                    <div key={vid.id} className="p-3 rounded-2xl border border-rose-200 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-bold truncate">{vid.title}</p>
+                        <p className="text-[11px] text-slate-500 truncate">{vid.instrument} &bull; {vid.fileName || 'Tanpa file'}</p>
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        <button onClick={openAddRecord} className="bg-[#c8102e] text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1"><Plus className="w-3.5 h-3.5" /><span>+ Data</span></button>
-                        {schemas.length > 1 && (
-                          <button onClick={() => handleDeleteSchema(activeSchema.id)} className="p-2 rounded-xl border border-rose-200 text-slate-500"><Trash2 className="w-4 h-4" /></button>
-                        )}
-                      </div>
-                    </div>
-
-                    <form onSubmit={handleAddColumn} className="rounded-2xl border border-rose-200 bg-rose-50/60 p-3 space-y-2">
-                      <div className="grid grid-cols-5 gap-2">
-                        <input
-                          type="text"
-                          placeholder="Nama Kolom Baru"
-                          value={newColumnName}
-                          onChange={(e) => setNewColumnName(e.target.value)}
-                          className="col-span-3 px-3 py-2 rounded-xl border bg-white text-xs"
-                        />
-                        <select
-                          value={newColumnType}
-                          onChange={(e) => setNewColumnType(e.target.value)}
-                          className="col-span-2 px-2.5 py-2 rounded-xl border bg-white text-xs font-semibold"
-                        >
-                          <option value="Teks">Teks</option>
-                          <option value="Angka">Angka</option>
-                          <option value="Tanggal">Tanggal</option>
-                        </select>
-                      </div>
-                      <button type="submit" className="w-full py-2 rounded-xl bg-[#c8102e] text-white text-xs font-bold">
-                        Simpan Kolom Baru
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVideoGuides((prev) => prev.filter((item) => item.id !== vid.id));
+                          deleteDoc(doc(db, 'portal_video_guides', vid.id)).catch(() => {});
+                        }}
+                        className="p-1.5 rounded-lg bg-rose-100 text-[#c8102e] shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
-                    </form>
-
-                    <div className="space-y-2.5">
-                      {filteredRecords.map((rec) => (
-                        <div key={rec.id} className="rounded-2xl border border-rose-200 p-3.5 bg-white space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-mono text-slate-400">ID: {rec.recordCode || rec.id}</span>
-                            <div className="flex items-center gap-1.5">
-                              <button onClick={() => openEditRecord(rec)} className="px-2.5 py-1 rounded-lg bg-rose-50 text-xs font-bold">Edit</button>
-                              <button onClick={() => handleDeleteRecord(rec.id)} className="p-1.5 rounded-lg bg-rose-100 text-[#c8102e]"><Trash2 className="w-3.5 h-3.5" /></button>
-                            </div>
-                          </div>
-                          <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-                            {activeSchema.columns.map((col) => (
-                              <div key={col.name} className="truncate"><span className="text-slate-500">{col.name}: </span><strong>{rec.values?.[col.name] || '-'}</strong></div>
-                            ))}
-                          </div>
-                        </div>
-                      ))}
                     </div>
-                  </section>
-                )}
-              </div>
+                  ))}
+                </div>
+              </section>
             )}
 
             {adminSubTab === 'katalog_cms' && (
               <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200 space-y-2.5 text-xs">
-                <h3 className="text-sm font-extrabold">Kelola Katalog Alat ({tools.length})</h3>
-                {tools.map((t) => (
-                  <div key={t.id} className="p-3 rounded-2xl border border-rose-200 flex items-center justify-between">
-                    <div><p className="font-bold">{t.name}</p><p className="text-slate-500">{t.throughput}</p></div>
-                    <button onClick={() => openEditTool(t)} className="px-2.5 py-1 rounded-lg bg-rose-50 font-bold">Edit</button>
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-extrabold">Kelola Katalog Alat ({tools.length})</h3>
+                  <button type="button" onClick={openAddTool} className="px-3 py-1.5 rounded-xl bg-[#c8102e] text-white font-bold">
+                    + Tambah
+                  </button>
+                </div>
+                {tools.map((item) => (
+                  <div key={item.id} className="p-3 rounded-2xl border border-rose-200 flex items-center justify-between">
+                    <div><p className="font-bold">{item.name}</p><p className="text-slate-500">{item.throughput}</p></div>
+                    <button type="button" onClick={() => openEditTool(item)} className="px-2.5 py-1 rounded-lg bg-rose-50 font-bold">Edit</button>
                   </div>
                 ))}
               </section>
@@ -2200,12 +2276,12 @@ export default function App() {
 
             {adminSubTab === 'users_cms' && (
               <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200 space-y-2.5 text-xs">
-                <h3 className="text-sm font-extrabold">Daftar Pengguna</h3>
+                <h3 className="text-sm font-extrabold">Daftar Pengguna ({usersList.length})</h3>
                 {usersList.map((u) => (
                   <div key={u.id} className="p-3 rounded-2xl border border-rose-200">
                     <p className="font-extrabold">{u.fullName}</p>
                     <p className="text-slate-600">{u.role} &bull; {u.company}</p>
-                    <p className="text-slate-500">Asal: <strong>{u.city}</strong></p>
+                    <p className="text-slate-500">Wilayah: <strong>{u.city}</strong></p>
                   </div>
                 ))}
               </section>
@@ -2237,85 +2313,128 @@ export default function App() {
             )}
 
             {adminSubTab === 'berita_cms' && (
-              <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200 text-xs">
-                <h3 className="text-sm font-extrabold mb-1">Berita &amp; SOP Teknis</h3>
-                <p className="text-slate-600">SOP instalasi, kalibrasi, dan troubleshooting DIRUI IVD ({trainings.length + moduleDocs.length + videoGuides.length} materi aktif).</p>
+              <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200 space-y-2 text-xs">
+                <h3 className="text-sm font-extrabold">Materi Menu Aktif ({moduleDocs.length})</h3>
+                {moduleDocs.map((m) => (
+                  <div key={m.id} className="p-3 rounded-2xl border border-rose-200 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-extrabold text-[#c8102e] uppercase">{m.menu}</span>
+                      <p className="font-bold text-slate-900 truncate">{m.title}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openMenuScreen(m.menu)}
+                      className="px-2.5 py-1 rounded-lg bg-rose-50 text-[#c8102e] font-bold shrink-0"
+                    >
+                      Buka
+                    </button>
+                  </div>
+                ))}
               </section>
             )}
           </>
         )}
 
+        {/* PROFIL DENGAN DROPDOWN WILAYAH SELURUH INDONESIA & PERAN LENGKAP */}
         {activeNav === 'profile' && (
           <section className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-3">
-                <div className="w-14 h-14 rounded-2xl bg-rose-100 text-[#c8102e] font-extrabold text-lg flex items-center justify-center overflow-hidden border border-rose-200">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-14 h-14 rounded-2xl bg-rose-100 text-[#c8102e] font-extrabold text-lg flex items-center justify-center overflow-hidden border border-rose-200 shrink-0">
                   {draftAvatar ? <img src={draftAvatar} alt="Foto Profil" className="w-full h-full object-cover" /> : initials}
                 </div>
-                <div>
-                  <h2 className="text-base font-extrabold">{profileDraft.fullName}</h2>
-                  <p className="text-xs font-semibold text-slate-600">{profileDraft.role}</p>
-                  <p className="text-xs text-slate-400">{profileDraft.city}</p>
+                <div className="min-w-0">
+                  <h2 className="text-base font-extrabold truncate">{profileDraft.fullName}</h2>
+                  <p className="text-xs font-semibold text-slate-600 truncate">{profileDraft.role}</p>
+                  <p className="text-xs text-slate-400 truncate">{profileDraft.city}</p>
                 </div>
               </div>
-              <button type="button" onClick={() => { setAuthMode('register'); setShowAuthModal(true); }} className="px-3 py-1.5 rounded-full bg-rose-100 text-[#c8102e] text-xs font-extrabold">+ Akun Baru</button>
+              <button
+                type="button"
+                onClick={() => { setAuthMode('register'); setShowAuthModal(true); }}
+                className="px-3 py-1.5 rounded-full bg-rose-100 text-[#c8102e] text-xs font-extrabold shrink-0"
+              >
+                + Akun Baru
+              </button>
             </div>
-            {profileSavedMsg && <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-bold">{profileSavedMsg}</div>}
+            {profileSavedMsg && (
+              <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-bold">{profileSavedMsg}</div>
+            )}
             <form onSubmit={handleSaveProfile} className="space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-2.5">
-                <input type="text" required placeholder="Nama Lengkap" value={profileDraft.fullName} onChange={(e) => setProfileDraft({ ...profileDraft, fullName: e.target.value })} className="px-3 py-2 rounded-xl border" />
-                <select value={profileDraft.role} onChange={(e) => setProfileDraft({ ...profileDraft, role: e.target.value })} className="px-3 py-2 rounded-xl border bg-white">
-                  <option value="Publik">Publik</option>
+                <input
+                  type="text"
+                  required
+                  placeholder="Nama Lengkap"
+                  value={profileDraft.fullName}
+                  onChange={(e) => setProfileDraft({ ...profileDraft, fullName: e.target.value })}
+                  className="px-3 py-2 rounded-xl border"
+                />
+                <select
+                  value={profileDraft.role}
+                  onChange={(e) => setProfileDraft({ ...profileDraft, role: e.target.value })}
+                  className="px-3 py-2 rounded-xl border bg-white font-semibold"
+                >
                   {isAdmin && <option value="Service Manager">Service Manager</option>}
                   <option value="Teknisi">Teknisi</option>
-                  <option value="Application Specialist">Application Specialist</option>
                   <option value="Distributor Partner">Distributor Partner</option>
+                  <option value="ATLM">ATLM</option>
+                  <option value="User Other">User Other</option>
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-2.5">
-                <input type="text" required placeholder="Kota / Provinsi" value={profileDraft.city} onChange={(e) => setProfileDraft({ ...profileDraft, city: e.target.value })} className="px-3 py-2 rounded-xl border" />
-                <input type="text" placeholder="Instansi / RS / PT" value={profileDraft.company} onChange={(e) => setProfileDraft({ ...profileDraft, company: e.target.value })} className="px-3 py-2 rounded-xl border" />
+                <select
+                  value={profileDraft.city}
+                  onChange={(e) => setProfileDraft({ ...profileDraft, city: e.target.value })}
+                  className="px-3 py-2 rounded-xl border bg-white font-semibold"
+                >
+                  {INDONESIA_REGIONS.map((region) => (
+                    <option key={region} value={region}>{region}</option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  placeholder="Instansi / RS / PT"
+                  value={profileDraft.company}
+                  onChange={(e) => setProfileDraft({ ...profileDraft, company: e.target.value })}
+                  className="px-3 py-2 rounded-xl border"
+                />
               </div>
               <div className="grid grid-cols-2 gap-2.5 items-center">
-                <input type="text" placeholder="No. HP / WhatsApp" value={profileDraft.phone} onChange={(e) => setProfileDraft({ ...profileDraft, phone: e.target.value })} className="px-3 py-2 rounded-xl border" />
+                <input
+                  type="text"
+                  placeholder="No. HP / WhatsApp"
+                  value={profileDraft.phone}
+                  onChange={(e) => setProfileDraft({ ...profileDraft, phone: e.target.value })}
+                  className="px-3 py-2 rounded-xl border"
+                />
                 <label className="px-3 py-2 rounded-xl border font-bold flex items-center justify-center gap-1.5 cursor-pointer bg-rose-50/60">
                   <ImageIcon className="w-4 h-4 text-[#c8102e]" /><span>Upload Foto</span>
                   <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
                 </label>
               </div>
-              <textarea rows={3} placeholder="Bio / Wilayah Kerja" value={profileDraft.bio} onChange={(e) => setProfileDraft({ ...profileDraft, bio: e.target.value })} className="w-full px-3 py-2 rounded-xl border" />
-              <button type="submit" disabled={savingProfile} className="w-full py-3 rounded-xl bg-[#c8102e] text-white font-bold">{savingProfile ? 'Menyimpan...' : 'Simpan Perubahan Profil'}</button>
+              <textarea
+                rows={3}
+                placeholder="Bio / Wilayah Kerja"
+                value={profileDraft.bio}
+                onChange={(e) => setProfileDraft({ ...profileDraft, bio: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border"
+              />
+              <button type="submit" disabled={savingProfile} className="w-full py-3 rounded-xl bg-[#c8102e] text-white font-bold">
+                {savingProfile ? 'Menyimpan...' : 'Simpan Perubahan Profil'}
+              </button>
             </form>
           </section>
         )}
       </main>
 
-      {showRecordModal && activeSchema && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-3xl p-5 w-full max-w-md space-y-3">
-            <div className="flex items-center justify-between">
-              <h4 className="font-extrabold text-sm">{editingRecordId ? 'Edit Data' : `Tambah Data ke ${activeSchema.tableName}`}</h4>
-              <button onClick={() => setShowRecordModal(false)}><X className="w-5 h-5 text-slate-400" /></button>
-            </div>
-            <form onSubmit={handleSaveRecord} className="space-y-2.5 text-xs">
-              {activeSchema.columns.map((col) => (
-                <div key={col.name}>
-                  <label className="block font-bold mb-1">{col.name} ({col.type})</label>
-                  <input type={col.type === 'Angka' ? 'number' : col.type === 'Tanggal' ? 'date' : 'text'} required value={recordValues[col.name] || ''} onChange={(e) => setRecordValues({ ...recordValues, [col.name]: e.target.value })} className="w-full px-3 py-2 rounded-xl border" />
-                </div>
-              ))}
-              <button type="submit" className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">Simpan Data</button>
-            </form>
-          </div>
-        </div>
-      )}
-
+      {/* Modal Tambah / Edit Alat */}
       {showToolModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-3xl p-5 w-full max-w-md space-y-3">
             <div className="flex items-center justify-between">
               <h4 className="font-extrabold text-sm">{editingToolId ? 'Edit Instrumen DIRUI' : 'Tambah Instrumen DIRUI'}</h4>
-              <button onClick={() => setShowToolModal(false)}><X className="w-5 h-5 text-slate-400" /></button>
+              <button type="button" onClick={() => setShowToolModal(false)}><X className="w-5 h-5 text-slate-400" /></button>
             </div>
             <form onSubmit={handleSaveTool} className="space-y-2.5 text-xs">
               <select value={toolForm.group} onChange={(e) => setToolForm({ ...toolForm, group: e.target.value })} className="w-full px-3 py-2 rounded-xl border bg-white font-bold">
@@ -2333,12 +2452,13 @@ export default function App() {
         </div>
       )}
 
+      {/* Modal Buat Pertanyaan + Lampiran Foto & Dokumen */}
       {showAskModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-3xl p-5 w-full max-w-md space-y-3">
             <div className="flex items-center justify-between">
-              <h4 className="font-extrabold text-sm">Ajukan Pertanyaan Teknis</h4>
-              <button onClick={() => setShowAskModal(false)}><X className="w-5 h-5 text-slate-400" /></button>
+              <h4 className="font-extrabold text-sm">Ajukan Pertanyaan (Auto-Jawab Gemini AI)</h4>
+              <button type="button" onClick={() => setShowAskModal(false)}><X className="w-5 h-5 text-slate-400" /></button>
             </div>
             <form onSubmit={handleCreateQuestion} className="space-y-2.5 text-xs">
               <div className="grid grid-cols-2 gap-2">
@@ -2351,18 +2471,55 @@ export default function App() {
               </div>
               <input type="text" required placeholder="Judul Pertanyaan / Kode Error" value={askTitle} onChange={(e) => setAskTitle(e.target.value)} className="w-full px-3 py-2 rounded-xl border" />
               <textarea rows={3} required placeholder="Jelaskan gejala di lapangan..." value={askBody} onChange={(e) => setAskBody(e.target.value)} className="w-full p-3 rounded-xl border" />
-              <button type="submit" className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">Publikasikan Pertanyaan</button>
+
+              <label className="w-full px-3 py-2 rounded-xl border border-dashed border-rose-300 bg-rose-50/60 font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                <Paperclip className="w-4 h-4 text-[#c8102e]" />
+                <span>Lampirkan Foto / Dokumen</span>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"
+                  onChange={async (e) => {
+                    const files = Array.from(e.target.files || []);
+                    const loaded = await Promise.all(files.map(readFileAsAttachment));
+                    setAskAttachments((prev) => [...prev, ...loaded]);
+                    e.target.value = '';
+                  }}
+                  className="hidden"
+                />
+              </label>
+
+              {askAttachments.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {askAttachments.map((att) => (
+                    <span key={att.id} className="px-2.5 py-1 rounded-full bg-rose-100 text-[#9e0b24] font-bold inline-flex items-center gap-1">
+                      {att.name}
+                      <button
+                        type="button"
+                        onClick={() => setAskAttachments((prev) => prev.filter((x) => x.id !== att.id))}
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <button type="submit" disabled={creatingQuestion} className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">
+                {creatingQuestion ? 'Memproses Gemini AI...' : 'Kirim & Dapatkan Jawaban AI'}
+              </button>
             </form>
           </div>
         </div>
       )}
 
+      {/* Modal Masuk / Daftar Akun (Peran: Teknisi, Distributor Partner, ATLM, User Other) */}
       {showAuthModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-3xl p-5 w-full max-w-md space-y-3">
             <div className="flex items-center justify-between">
               <h4 className="font-extrabold text-sm">{authMode === 'login' ? `Masuk Akun ${t.appName}` : 'Daftar User Baru'}</h4>
-              <button onClick={() => setShowAuthModal(false)}><X className="w-5 h-5 text-slate-400" /></button>
+              <button type="button" onClick={() => setShowAuthModal(false)}><X className="w-5 h-5 text-slate-400" /></button>
             </div>
             <div className="grid grid-cols-2 bg-rose-50 p-1 rounded-xl text-xs font-bold">
               <button type="button" onClick={() => setAuthMode('login')} className={`py-1.5 rounded-lg ${authMode === 'login' ? 'bg-white text-[#c8102e]' : 'text-slate-500'}`}>Masuk</button>
@@ -2374,37 +2531,52 @@ export default function App() {
                 <>
                   <input type="text" required placeholder="Nama Lengkap" value={regName} onChange={(e) => setRegName(e.target.value)} className="w-full px-3 py-2 rounded-xl border" />
                   <div className="grid grid-cols-2 gap-2">
-                    <input type="text" required placeholder="Perusahaan / RS" value={regCompany} onChange={(e) => setRegCompany(e.target.value)} className="px-3 py-2 rounded-xl border" />
-                    <input type="text" required placeholder="Kota / Wilayah Asal" value={regCity} onChange={(e) => setRegCity(e.target.value)} className="px-3 py-2 rounded-xl border" />
+                    <input type="text" required placeholder="Perusahaan / RS / Lab" value={regCompany} onChange={(e) => setRegCompany(e.target.value)} className="px-3 py-2 rounded-xl border" />
+                    <select value={regCity} onChange={(e) => setRegCity(e.target.value)} className="px-3 py-2 rounded-xl border bg-white font-semibold">
+                      {INDONESIA_REGIONS.map((region) => (
+                        <option key={region} value={region}>{region}</option>
+                      ))}
+                    </select>
                   </div>
-                  <select value={regRole} onChange={(e) => setRegRole(e.target.value)} className="w-full px-3 py-2 rounded-xl border bg-white">
+                  <select value={regRole} onChange={(e) => setRegRole(e.target.value)} className="w-full px-3 py-2 rounded-xl border bg-white font-semibold">
                     <option value="Teknisi">Teknisi</option>
-                    <option value="Application Specialist">Application Specialist</option>
                     <option value="Distributor Partner">Distributor Partner</option>
+                    <option value="ATLM">ATLM</option>
+                    <option value="User Other">User Other</option>
                   </select>
                 </>
               )}
               <input type="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-3 py-2 rounded-xl border" />
               <input type="password" required minLength={6} placeholder="Password (min. 6 karakter)" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full px-3 py-2 rounded-xl border" />
-              <button type="submit" className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">{authMode === 'login' ? 'Masuk' : 'Daftar & Masuk'}</button>
+              <button type="submit" className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">
+                {authMode === 'login' ? 'Masuk' : 'Daftar Akun'}
+              </button>
             </form>
           </div>
         </div>
       )}
 
+      {/* Bottom Navigation */}
       <nav className="fixed bottom-0 inset-x-0 bg-white/95 border-t border-rose-200/80 z-40">
         <div className="max-w-xl mx-auto grid grid-cols-5 py-1.5">
           {[
             { id: 'home', label: t.nav.home, icon: Home },
             { id: 'catalog', label: t.nav.catalog, icon: FlaskConical },
             { id: 'forum', label: t.nav.forum, icon: MessageSquare },
-            { id: 'admin', label: t.nav.admin, icon: Database },
+            { id: 'admin', label: t.nav.admin, icon: SlidersHorizontal },
             { id: 'profile', label: t.nav.profile, icon: User }
           ].map((item) => {
             const Icon = item.icon;
             const active = activeNav === item.id;
             return (
-              <button key={item.id} onClick={() => setActiveNav(item.id)} className={`flex flex-col items-center justify-center py-1 gap-0.5 text-[11px] font-bold ${active ? 'text-[#c8102e]' : 'text-slate-500'}`}>
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveNav(item.id)}
+                className={`flex flex-col items-center justify-center py-1 gap-0.5 text-[11px] font-bold ${
+                  active ? 'text-[#c8102e]' : 'text-slate-500'
+                }`}
+              >
                 <Icon className="w-5 h-5" /><span>{item.label}</span>
               </button>
             );
