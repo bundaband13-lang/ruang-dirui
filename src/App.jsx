@@ -32,7 +32,7 @@ const GUEST_PROFILE = {
   fullName: 'Partner / Tamu',
   role: 'Publik',
   company: 'PT DIRUI Indonesia',
-  city: 'Bekasi, Jawa Barat',
+  city: 'Cakung, Jakarta Timur',
   phone: '',
   bio: 'Silakan masuk untuk mengakses profil akun, riwayat wilayah kerja, dan manajemen data.',
   photoUrl: '',
@@ -44,7 +44,7 @@ const MANAGER_PROFILE = {
   fullName: 'Aziz Subarkah',
   role: 'Service Manager',
   company: 'PT DIRUI Indonesia',
-  city: 'Bekasi, Jawa Barat',
+  city: 'Cakung, Jakarta Timur',
   phone: '+62 812-0000-0001',
   bio: 'Service Manager & Super Administrator Ruang DIRUI.',
   photoUrl: '',
@@ -212,11 +212,21 @@ export default function App() {
   const [askCategory, setAskCategory] = useState('Urinalysis');
   const [replyDrafts, setReplyDrafts] = useState({});
 
-  const isAdmin = Boolean(currentUser) && (
-    userProfile.role === 'Service Manager' ||
-    userProfile.role === 'Admin' ||
-    currentUser.email?.toLowerCase().includes('aziz')
-  );
+  const ADMIN_EMAILS = ['aziz@dirui.com.cn'];
+
+const isAdmin =
+  Boolean(currentUser) &&
+  ADMIN_EMAILS.includes((currentUser.email || '').trim().toLowerCase());
+
+const requireAdmin = () => {
+  if (!isAdmin) {
+    setAuthMode('login');
+    setShowAuthModal(true);
+    setAuthMsg('Hanya Aziz Subarkah (Service Manager) yang dapat mengubah data atau membuka Admin/DB.');
+    return false;
+  }
+  return true;
+};
 
   useEffect(() => {
     let unsub = () => {};
