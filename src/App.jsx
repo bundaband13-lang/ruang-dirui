@@ -223,9 +223,9 @@ const INITIAL_TOOLS = [
 
 const INITIAL_USERS = [
   { id: 'u-1', fullName: 'Aziz Subarkah', role: 'Service Manager', company: 'PT DIRUI Indonesia', city: 'DKI Jakarta - Jakarta Timur (Cakung)' },
-  { id: 'u-2', fullName: 'Khanif Khabiburochman', role: 'Teknisi', company: 'PT Medika Nusantara', city: 'Jawa Barat - Bandung' },
-  { id: 'u-3', fullName: 'Dela Okta', role: 'ATLM', company: 'RSUD Wilayah Timur', city: 'Sulawesi Selatan - Makassar' },
-  { id: 'u-4', fullName: 'Gilang Prasetya', role: 'Distributor Partner', company: 'PT Mitra Diagnostik', city: 'Jawa Timur - Surabaya' }
+  { id: 'u-2', fullName: 'Khanif Khabiburochman', role: 'Teknisi', company: 'PT Anugerah Paripurna Medika', city: 'DKI Jakarta - Jakarta Timur' },
+  { id: 'u-3', fullName: 'Dela Okta', role: 'ATLM', company: 'RSUD Padang', city: 'Sumatera Barat - Padang' },
+  { id: 'u-4', fullName: 'Gilang Prasetya', role: 'Distributor Partner', company: 'PT Subarkah Diagnostik', city: 'Jawa Barat - Bekasi' }
 ];
 
 const INITIAL_FORUM = [
