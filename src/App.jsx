@@ -47,6 +47,12 @@ const INITIAL_QC_CAL = [
     unit: '10^9/L | g/dL | 10^9/L',
     targetRange: '6.50 - 8.20 | 13.5 - 15.0 | 210 - 280',
     lotNumber: 'LOT-HEM-2026A',
+    effectiveDate: '2026-12-01',
+    expiryDate: '2027-06-30',
+    isLatest: true,
+    fileName: '',
+    fileUrl: '',
+    fileSizeKb: 0,
     status: 'In Range',
     notes: 'QC harian pagi sebelum running sampel rutin.',
     recordedBy: 'Aziz Subarkah',
@@ -62,6 +68,12 @@ const INITIAL_QC_CAL = [
     unit: 'Index',
     targetRange: 'Pass',
     lotNumber: 'LOT-URI-CAL09',
+    effectiveDate: '2026-12-01',
+    expiryDate: '2027-06-30',
+    isLatest: true,
+    fileName: '',
+    fileUrl: '',
+    fileSizeKb: 0,
     status: 'Valid',
     notes: 'Kalibrasi standar strip & fokus sedimen selesai.',
     recordedBy: 'Aziz Subarkah',
@@ -646,6 +658,29 @@ export default function App() {
     notes: ''
   });
   const [qcCalMsg, setQcCalMsg] = useState('');
+  const [qcInsertFile, setQcInsertFile] = useState({
+    fileName: '',
+    fileUrl: '',
+    fileSizeKb: 0,
+    effectiveDate: new Date().toISOString().slice(0, 10),
+    expiryDate: '',
+    isLatest: true
+  });
+
+  const handleQcInsertFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      setQcInsertFile((prev) => ({
+        ...prev,
+        fileName: file.name,
+        fileUrl: String(reader.result || ''),
+        fileSizeKb: Math.max(1, Math.round(file.size / 1024))
+      }));
+    };
+    reader.readAsDataURL(file);
+  };
 
   const [showToolModal, setShowToolModal] = useState(false);
   const [editingToolId, setEditingToolId] = useState(null);
@@ -842,7 +877,19 @@ export default function App() {
       unsubs.push(onSnapshot(collection(db, 'portal_bookings'), (s) => { if (!s.empty) setBookingList(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
       unsubs.push(onSnapshot(collection(db, 'portal_qc_calibrator'), (s) => {
         if (!s.empty) {
-          setQcCalRecords(s.docs.map((d) => ({ id: d.id, ...d.data() })));
+          const cloudItems = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+          setQcCalRecords((prev) => {
+            const byId = new Map(prev.map((item) => [item.id, item]));
+            cloudItems.forEach((ci) => {
+              const existing = byId.get(ci.id);
+              byId.set(ci.id, {
+                ...existing,
+                ...ci,
+                fileUrl: ci.fileUrl || existing?.fileUrl || ''
+              });
+            });
+            return Array.from(byId.values());
+          });
         }
       }));
       unsubs.push(onSnapshot(collection(db, 'portal_video_guides'), (s) => {
@@ -965,26 +1012,50 @@ export default function App() {
 
   const handleSaveQcCal = async (e) => {
     e.preventDefault();
-    if (!qcCalForm.instrument.trim() || !qcCalForm.parameter.trim() || !qcCalForm.value.trim()) return;
+    if (
+      !qcCalForm.instrument.trim() ||
+      (!qcCalForm.parameter.trim() && !qcCalForm.value.trim() && !qcInsertFile.fileName)
+    ) {
+      return;
+    }
 
     const id = `qcc-${Date.now()}`;
+    const markLatest = Boolean(qcInsertFile.isLatest);
     const entry = {
       id,
       recordType: qcCalForm.recordType,
       category: qcCalForm.category,
       instrument: qcCalForm.instrument.trim(),
-      parameter: qcCalForm.parameter.trim(),
-      value: qcCalForm.value.trim(),
+      parameter: qcCalForm.parameter.trim() || `${qcCalForm.recordType} Kit Insert`,
+      value: qcCalForm.value.trim() || (qcInsertFile.fileName ? 'Kit Insert File' : '-'),
       unit: qcCalForm.unit.trim(),
       targetRange: qcCalForm.targetRange.trim(),
       lotNumber: qcCalForm.lotNumber.trim(),
+      effectiveDate: qcInsertFile.effectiveDate || new Date().toISOString().slice(0, 10),
+      expiryDate: qcInsertFile.expiryDate || '',
+      isLatest: markLatest,
+      fileName: qcInsertFile.fileName || '',
+      fileUrl: qcInsertFile.fileUrl || '',
+      fileSizeKb: qcInsertFile.fileSizeKb || 0,
       status: qcCalForm.status,
       notes: qcCalForm.notes.trim(),
       recordedBy: userProfile.fullName || 'User DIRUI',
       createdAt: new Date().toISOString().slice(0, 10)
     };
 
-    setQcCalRecords((prev) => [entry, ...prev]);
+    const nextRecords = [
+      entry,
+      ...qcCalRecords.map((item) => {
+        const sameGroup =
+          markLatest &&
+          item.recordType === entry.recordType &&
+          item.category === entry.category &&
+          item.instrument.toLowerCase() === entry.instrument.toLowerCase();
+        return sameGroup ? { ...item, isLatest: false } : item;
+      })
+    ];
+
+    setQcCalRecords(nextRecords);
     setQcCalForm((prev) => ({
       ...prev,
       parameter: '',
@@ -993,12 +1064,25 @@ export default function App() {
       lotNumber: '',
       notes: ''
     }));
+    setQcInsertFile((prev) => ({
+      ...prev,
+      fileName: '',
+      fileUrl: '',
+      fileSizeKb: 0,
+      expiryDate: '',
+      isLatest: true
+    }));
+
+    const firestoreEntry = {
+      ...entry,
+      fileUrl: entry.fileUrl && entry.fileUrl.length > 750000 ? '' : entry.fileUrl
+    };
 
     try {
-      await setDoc(doc(db, 'portal_qc_calibrator', id), entry);
-      setQcCalMsg(`Nilai ${entry.recordType} (${entry.category}) tersimpan & tersinkron.`);
+      await setDoc(doc(db, 'portal_qc_calibrator', id), firestoreEntry);
+      setQcCalMsg(`Insert kit ${entry.recordType} (${entry.category}) tersimpan & tersinkron.`);
     } catch {
-      setQcCalMsg(`Nilai ${entry.recordType} (${entry.category}) tersimpan di perangkat.`);
+      setQcCalMsg(`Insert kit ${entry.recordType} (${entry.category}) tersimpan di perangkat.`);
     }
     setTimeout(() => setQcCalMsg(''), 3500);
   };
@@ -2112,9 +2196,9 @@ export default function App() {
                     className="lg:col-span-5 bg-rose-50/60 border border-rose-200/80 rounded-2xl p-4 space-y-3"
                   >
                     <div>
-                      <h2 className="text-base font-extrabold text-slate-900">Upload Nilai QC &amp; Calibrator</h2>
+                      <h2 className="text-base font-extrabold text-slate-900">Upload Kit Insert Nilai QC &amp; Calibrator</h2>
                       <p className="text-[11px] text-slate-500">
-                        Pilih kategori Hematology, Chemistry, Urine, Immunology, Hemostatis, atau Other.
+                        Unggah file kit insert lot terbaru agar user dapat langsung mengunduh sesuai kategori &amp; seri alat.
                       </p>
                     </div>
 
@@ -2165,7 +2249,7 @@ export default function App() {
                       </div>
 
                       <div>
-                        <label className="block font-bold text-slate-700 mb-1">Nomor Lot</label>
+                        <label className="block font-bold text-slate-700 mb-1">Nomor Lot Terbaru</label>
                         <input
                           type="text"
                           placeholder="Contoh: LOT-2026-01"
@@ -2177,11 +2261,10 @@ export default function App() {
                     </div>
 
                     <div>
-                      <label className="block font-bold text-slate-700 mb-1">Parameter / Item Uji</label>
+                      <label className="block font-bold text-slate-700 mb-1">Parameter / Nama Kit Insert</label>
                       <input
                         type="text"
-                        required
-                        placeholder="Contoh: WBC / HGB atau Glucose / PT / INR"
+                        placeholder="Contoh: WBC / HGB / PLT atau Calibrator Kit Insert"
                         value={qcCalForm.parameter}
                         onChange={(e) => setQcCalForm({ ...qcCalForm, parameter: e.target.value })}
                         className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
@@ -2190,11 +2273,10 @@ export default function App() {
 
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="block font-bold text-slate-700 mb-1">Nilai Terukur / Hasil</label>
+                        <label className="block font-bold text-slate-700 mb-1">Nilai Terukur / Ringkasan</label>
                         <input
                           type="text"
-                          required
-                          placeholder="Contoh: 7.42 atau 99.2"
+                          placeholder="Contoh: 7.42 atau Insert Lot Terbaru"
                           value={qcCalForm.value}
                           onChange={(e) => setQcCalForm({ ...qcCalForm, value: e.target.value })}
                           className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white font-semibold"
@@ -2240,6 +2322,63 @@ export default function App() {
                       </div>
                     </div>
 
+                    <div className="space-y-2 pt-1">
+                      <label className="block font-bold text-slate-700">
+                        Upload File Kit Insert (PDF / Gambar / Dokumen Lot)
+                      </label>
+                      <label className="w-full px-3 py-2.5 rounded-xl border border-dashed border-rose-300 bg-white font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                        <Upload className="w-4 h-4 text-[#c8102e] shrink-0" />
+                        <span className="truncate">
+                          {qcInsertFile.fileName
+                            ? `${qcInsertFile.fileName} (${qcInsertFile.fileSizeKb} KB)`
+                            : 'Pilih File Kit Insert QC / Kalibrator (.pdf / .png / .jpg)'}
+                        </span>
+                        <input
+                          type="file"
+                          accept=".pdf,image/*,.doc,.docx,.xls,.xlsx"
+                          onChange={handleQcInsertFileChange}
+                          className="hidden"
+                        />
+                      </label>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">Tgl Efektif Lot</label>
+                          <input
+                            type="date"
+                            value={qcInsertFile.effectiveDate}
+                            onChange={(e) =>
+                              setQcInsertFile((prev) => ({ ...prev, effectiveDate: e.target.value }))
+                            }
+                            className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">Expiry Date</label>
+                          <input
+                            type="date"
+                            value={qcInsertFile.expiryDate}
+                            onChange={(e) =>
+                              setQcInsertFile((prev) => ({ ...prev, expiryDate: e.target.value }))
+                            }
+                            className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                          />
+                        </div>
+                      </div>
+
+                      <label className="flex items-center gap-2 pt-0.5 font-bold text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={qcInsertFile.isLatest}
+                          onChange={(e) =>
+                            setQcInsertFile((prev) => ({ ...prev, isLatest: e.target.checked }))
+                          }
+                          className="rounded border-rose-300 text-[#c8102e]"
+                        />
+                        <span>Tandai sebagai Lot Terbaru untuk alat &amp; kategori ini</span>
+                      </label>
+                    </div>
+
                     <div>
                       <label className="block font-bold text-slate-700 mb-1">Catatan</label>
                       <textarea
@@ -2255,7 +2394,7 @@ export default function App() {
                       type="submit"
                       className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-extrabold"
                     >
-                      Simpan Nilai {qcCalForm.recordType}
+                      Upload &amp; Simpan {qcCalForm.recordType}
                     </button>
                   </form>
 
@@ -2350,9 +2489,36 @@ export default function App() {
                             </div>
 
                             <div className="text-[11px] text-slate-600 space-y-0.5">
+                              {item.isLatest && (
+                                <span className="inline-block mb-1 px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-extrabold">
+                                  LOT TERBARU
+                                </span>
+                              )}
                               {item.targetRange && <p>Target / Ref: <strong>{item.targetRange}</strong></p>}
                               {item.lotNumber && <p>Lot: <strong>{item.lotNumber}</strong></p>}
+                              {item.effectiveDate && <p>Efektif: <strong>{item.effectiveDate}</strong></p>}
+                              {item.expiryDate && <p>Expiry: <strong>{item.expiryDate}</strong></p>}
                               {item.notes && <p className="text-slate-500">{item.notes}</p>}
+                              {item.fileUrl && (
+                                <div className="pt-1.5">
+                                  <a
+                                    href={item.fileUrl}
+                                    download={
+                                      item.fileName ||
+                                      `${item.instrument}_${item.lotNumber || 'insert_kit'}.pdf`
+                                    }
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#c8102e] text-white font-bold text-[11px]"
+                                  >
+                                    <Download className="w-3.5 h-3.5" />
+                                    <span>Download {item.fileName || 'Insert Kit'}</span>
+                                  </a>
+                                </div>
+                              )}
+                              {!item.fileUrl && item.fileName && (
+                                <p className="text-[10px] text-amber-700 font-semibold pt-1">
+                                  File: {item.fileName} (unggah ulang di sesi ini untuk mengunduh langsung)
+                                </p>
+                              )}
                               <p className="text-[10px] text-slate-400 pt-1">
                                 Oleh {item.recordedBy} &bull; {item.createdAt}
                               </p>
