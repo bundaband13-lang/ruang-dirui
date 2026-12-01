@@ -5,7 +5,7 @@ import {
   Home, FlaskConical, FolderOpen, X, Send, GraduationCap,
   FileText, Presentation, LayoutGrid, Calendar, Image as ImageIcon,
   Clock, PlayCircle, Video, ArrowLeft, Download, Sparkles,
-  Paperclip, ChevronRight, SlidersHorizontal, RefreshCw
+  Paperclip, ChevronRight, SlidersHorizontal, RefreshCw, Gauge
 } from 'lucide-react';
 import {
   onAuthStateChanged,
@@ -24,7 +24,50 @@ const LANG_KEY = 'dirui_assistant_lang_v2';
 const LOCAL_USERS_KEY = 'dirui_assistant_local_users_v1';
 const LOCAL_VIDEOS_KEY = 'dirui_assistant_local_videos_v1';
 const LOCAL_FORUM_KEY = 'dirui_assistant_local_forum_v1';
+const LOCAL_QC_CAL_KEY = 'dirui_assistant_qc_cal_v1';
 const FORUM_CHANNEL_NAME = 'dirui_forum_sync_v1';
+
+const QC_CAL_CATEGORIES = [
+  'Hematology',
+  'Chemistry',
+  'Urine',
+  'Immunology',
+  'Hemostatis',
+  'Other'
+];
+
+const INITIAL_QC_CAL = [
+  {
+    id: 'qcc-1',
+    recordType: 'QC',
+    category: 'Hematology',
+    instrument: 'BCC-3900',
+    parameter: 'WBC / HGB / PLT (Level 2)',
+    value: '7.42 / 14.1 / 245',
+    unit: '10^9/L | g/dL | 10^9/L',
+    targetRange: '6.50 - 8.20 | 13.5 - 15.0 | 210 - 280',
+    lotNumber: 'LOT-HEM-2026A',
+    status: 'In Range',
+    notes: 'QC harian pagi sebelum running sampel rutin.',
+    recordedBy: 'Aziz Subarkah',
+    createdAt: '2026-12-01'
+  },
+  {
+    id: 'qcc-2',
+    recordType: 'Calibrator',
+    category: 'Urine',
+    instrument: 'FUS-3000P',
+    parameter: 'Focus & Strip Standard Calibration',
+    value: 'Pass / Valid',
+    unit: 'Index',
+    targetRange: 'Pass',
+    lotNumber: 'LOT-URI-CAL09',
+    status: 'Valid',
+    notes: 'Kalibrasi standar strip & fokus sedimen selesai.',
+    recordedBy: 'Aziz Subarkah',
+    createdAt: '2026-12-01'
+  }
+];
 
 const DEFAULT_BRAND_SVG =
   'data:image/svg+xml;utf8,' +
@@ -580,6 +623,30 @@ export default function App() {
   const [editingVideoId, setEditingVideoId] = useState(null);
   const [videoStatusMsg, setVideoStatusMsg] = useState('');
 
+  const [qcCalRecords, setQcCalRecords] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LOCAL_QC_CAL_KEY) || '[]');
+      return Array.isArray(saved) && saved.length ? saved : INITIAL_QC_CAL;
+    } catch {
+      return INITIAL_QC_CAL;
+    }
+  });
+  const [qcCalCategoryFilter, setQcCalCategoryFilter] = useState('Semua');
+  const [qcCalTypeFilter, setQcCalTypeFilter] = useState('Semua');
+  const [qcCalForm, setQcCalForm] = useState({
+    recordType: 'QC',
+    category: 'Hematology',
+    instrument: 'BCC-3900',
+    parameter: '',
+    value: '',
+    unit: '',
+    targetRange: '',
+    lotNumber: '',
+    status: 'In Range',
+    notes: ''
+  });
+  const [qcCalMsg, setQcCalMsg] = useState('');
+
   const [showToolModal, setShowToolModal] = useState(false);
   const [editingToolId, setEditingToolId] = useState(null);
   const [toolForm, setToolForm] = useState({ group: 'HEMATOLOGY', name: '', subtitle: '', throughput: '', docName: '' });
@@ -652,6 +719,10 @@ export default function App() {
   useEffect(() => {
     try { localStorage.setItem(LOCAL_FORUM_KEY, JSON.stringify(forumPosts)); } catch {}
   }, [forumPosts]);
+
+  useEffect(() => {
+    try { localStorage.setItem(LOCAL_QC_CAL_KEY, JSON.stringify(qcCalRecords)); } catch {}
+  }, [qcCalRecords]);
 
   useEffect(() => {
     let channel;
@@ -769,6 +840,11 @@ export default function App() {
       }));
       unsubs.push(onSnapshot(collection(db, 'portal_modules'), (s) => { if (!s.empty) setModuleDocs(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
       unsubs.push(onSnapshot(collection(db, 'portal_bookings'), (s) => { if (!s.empty) setBookingList(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }));
+      unsubs.push(onSnapshot(collection(db, 'portal_qc_calibrator'), (s) => {
+        if (!s.empty) {
+          setQcCalRecords(s.docs.map((d) => ({ id: d.id, ...d.data() })));
+        }
+      }));
       unsubs.push(onSnapshot(collection(db, 'portal_video_guides'), (s) => {
         if (!s.empty) {
           const cloudVids = s.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -885,6 +961,52 @@ export default function App() {
       summary: ''
     });
     setVideoStatusMsg('Panduan video berhasil disimpan.');
+  };
+
+  const handleSaveQcCal = async (e) => {
+    e.preventDefault();
+    if (!qcCalForm.instrument.trim() || !qcCalForm.parameter.trim() || !qcCalForm.value.trim()) return;
+
+    const id = `qcc-${Date.now()}`;
+    const entry = {
+      id,
+      recordType: qcCalForm.recordType,
+      category: qcCalForm.category,
+      instrument: qcCalForm.instrument.trim(),
+      parameter: qcCalForm.parameter.trim(),
+      value: qcCalForm.value.trim(),
+      unit: qcCalForm.unit.trim(),
+      targetRange: qcCalForm.targetRange.trim(),
+      lotNumber: qcCalForm.lotNumber.trim(),
+      status: qcCalForm.status,
+      notes: qcCalForm.notes.trim(),
+      recordedBy: userProfile.fullName || 'User DIRUI',
+      createdAt: new Date().toISOString().slice(0, 10)
+    };
+
+    setQcCalRecords((prev) => [entry, ...prev]);
+    setQcCalForm((prev) => ({
+      ...prev,
+      parameter: '',
+      value: '',
+      targetRange: '',
+      lotNumber: '',
+      notes: ''
+    }));
+
+    try {
+      await setDoc(doc(db, 'portal_qc_calibrator', id), entry);
+      setQcCalMsg(`Nilai ${entry.recordType} (${entry.category}) tersimpan & tersinkron.`);
+    } catch {
+      setQcCalMsg(`Nilai ${entry.recordType} (${entry.category}) tersimpan di perangkat.`);
+    }
+    setTimeout(() => setQcCalMsg(''), 3500);
+  };
+
+  const handleDeleteQcCal = async (id) => {
+    if (!requireAdmin()) return;
+    setQcCalRecords((prev) => prev.filter((item) => item.id !== id));
+    deleteDoc(doc(db, 'portal_qc_calibrator', id)).catch(() => {});
   };
 
   const handleUploadLogo = (e) => {
@@ -1273,7 +1395,8 @@ export default function App() {
     { key: 'pres', label: t.menus.pres, icon: Presentation },
     { key: 'klinis', label: t.menus.klinis, icon: FileText },
     { key: 'master', label: t.menus.master, icon: LayoutGrid },
-    { key: 'berita', label: t.menus.berita, icon: Calendar }
+    { key: 'berita', label: t.menus.berita, icon: Calendar },
+    { key: 'qccal', label: 'QC & Calibrator', icon: Gauge }
   ];
 
   return (
@@ -1529,7 +1652,7 @@ export default function App() {
           {/* BERANDA */}
           {activeNav === 'home' && (
             <div className="space-y-5">
-              {/* Menu Utama -> 5 Kolom di Desktop */}
+              {/* Menu Utama -> 6 Kolom di Desktop */}
               <section className="space-y-2.5">
                 <div className="flex items-center justify-between px-1">
                   <span className="text-[11px] font-extrabold tracking-wider text-[#9e0b24] uppercase">{t.mainMenuTitle}</span>
@@ -1541,12 +1664,14 @@ export default function App() {
                     {t.manageLink}
                   </button>
                 </div>
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
                   {menuTiles.map((tile) => {
                     const Icon = tile.icon;
                     const count =
                       tile.label === 'Master Product'
                         ? moduleDocs.filter((m) => m.menu === tile.label).length + tools.length
+                        : tile.label === 'QC & Calibrator'
+                        ? qcCalRecords.length
                         : moduleDocs.filter((m) => m.menu === tile.label).length;
                     return (
                       <button
@@ -1980,193 +2105,454 @@ export default function App() {
                 <span className="text-[11px] font-extrabold uppercase text-[#9e0b24]">{t.appName}</span>
               </div>
 
-              <div>
-                <h2 className="text-lg font-extrabold text-slate-900">{activeModuleMenu || 'Modul DIRUI'}</h2>
-                <p className="text-xs text-slate-500">Halaman khusus materi, dokumen, dan referensi {activeModuleMenu}</p>
-              </div>
+              {activeModuleMenu === 'QC & Calibrator' ? (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start text-xs">
+                  <form
+                    onSubmit={handleSaveQcCal}
+                    className="lg:col-span-5 bg-rose-50/60 border border-rose-200/80 rounded-2xl p-4 space-y-3"
+                  >
+                    <div>
+                      <h2 className="text-base font-extrabold text-slate-900">Upload Nilai QC &amp; Calibrator</h2>
+                      <p className="text-[11px] text-slate-500">
+                        Pilih kategori Hematology, Chemistry, Urine, Immunology, Hemostatis, atau Other.
+                      </p>
+                    </div>
 
-              {activeModuleMenu === 'Master Product' && (
-                <div className="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200/80 space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-extrabold text-[#9e0b24]">Daftar Seri Katalog ({tools.length} Alat)</span>
-                    <button type="button" onClick={() => setActiveNav('catalog')} className="font-bold text-[#c8102e] underline">
-                      Lihat Katalog
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
-                    {tools.map((toolItem) => (
-                      <div key={toolItem.id} className="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-rose-100">
-                        <span className="font-bold text-slate-800 truncate">{toolItem.name}</span>
-                        <span className="text-[10px] font-bold text-[#c8102e] shrink-0 ml-2">{toolItem.throughput}</span>
+                    {qcCalMsg && (
+                      <div className="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">
+                        {qcCalMsg}
                       </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+                    )}
 
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 text-xs">
-                {moduleDocs
-                  .filter(
-                    (m) =>
-                      m.menu === activeModuleMenu &&
-                      (!q ||
-                        m.title?.toLowerCase().includes(q) ||
-                        m.instrument?.toLowerCase().includes(q) ||
-                        m.desc?.toLowerCase().includes(q))
-                  )
-                  .map((item) => (
-                    <div key={item.id} className="p-3.5 rounded-2xl border border-rose-100 bg-rose-50/40 space-y-1.5 flex flex-col justify-between">
-                      <div className="space-y-1.5">
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <span className="inline-block px-2 py-0.5 rounded bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold mb-1">
-                              {item.instrument}
-                            </span>
-                            <h4 className="font-extrabold text-slate-900">{item.title}</h4>
-                          </div>
-                          {isAdmin && (
-                            <div className="flex items-center gap-1 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (!requireAdmin()) return;
-                                  setEditingModuleId(item.id);
-                                  setModuleForm({
-                                    menu: item.menu || activeModuleMenu,
-                                    title: item.title || '',
-                                    instrument: item.instrument || '',
-                                    desc: item.desc || '',
-                                    fileName: item.fileName || '',
-                                    fileUrl: item.fileUrl || ''
-                                  });
-                                }}
-                                className="px-2 py-1 rounded-lg bg-white border border-rose-200 font-bold"
-                              >
-                                Edit
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (!requireAdmin()) return;
-                                  setModuleDocs((prev) => prev.filter((m) => m.id !== item.id));
-                                  deleteDoc(doc(db, 'portal_modules', item.id)).catch(() => {});
-                                }}
-                                className="p-1.5 rounded-lg bg-rose-100 text-[#c8102e]"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                        {item.desc && <p className="text-slate-600">{item.desc}</p>}
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-1">Jenis Data</label>
+                        <select
+                          value={qcCalForm.recordType}
+                          onChange={(e) => setQcCalForm({ ...qcCalForm, recordType: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white font-semibold"
+                        >
+                          <option value="QC">QC (Quality Control)</option>
+                          <option value="Calibrator">Calibrator</option>
+                        </select>
                       </div>
-                      <div className="flex items-center justify-between pt-2">
-                        <span className="text-[11px] text-slate-400 truncate">{item.fileName || 'Catatan teks teknis'}</span>
-                        {item.fileUrl && (
-                          <a
-                            href={item.fileUrl}
-                            download={item.fileName || `${item.title}.pdf`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="px-2.5 py-1 rounded-lg bg-[#c8102e] text-white font-bold text-[11px] shrink-0"
-                          >
-                            Unduh
-                          </a>
-                        )}
+
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-1">Kategori</label>
+                        <select
+                          value={qcCalForm.category}
+                          onChange={(e) => setQcCalForm({ ...qcCalForm, category: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white font-semibold"
+                        >
+                          {QC_CAL_CATEGORIES.map((cat) => (
+                            <option key={cat} value={cat}>{cat}</option>
+                          ))}
+                        </select>
                       </div>
                     </div>
-                  ))}
-              </div>
 
-              {isAdmin && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!requireAdmin() || !moduleForm.title.trim()) return;
-                    const targetMenu = activeModuleMenu || moduleForm.menu;
-                    const id = editingModuleId || `mod-${Date.now()}`;
-                    const payload = {
-                      id,
-                      menu: targetMenu,
-                      title: moduleForm.title.trim(),
-                      instrument: moduleForm.instrument.trim() || 'DIRUI',
-                      desc: moduleForm.desc.trim(),
-                      fileName: moduleForm.fileName.trim(),
-                      fileUrl: moduleForm.fileUrl || ''
-                    };
-                    setModuleDocs((prev) =>
-                      editingModuleId ? prev.map((m) => (m.id === id ? payload : m)) : [payload, ...prev]
-                    );
-                    setDoc(doc(db, 'portal_modules', id), payload, { merge: true }).catch(() => {});
-                    setEditingModuleId(null);
-                    setModuleForm({
-                      menu: targetMenu,
-                      title: '',
-                      instrument: '',
-                      desc: '',
-                      fileName: '',
-                      fileUrl: ''
-                    });
-                  }}
-                  className="pt-3 border-t border-rose-200/80 space-y-2 text-xs max-w-2xl"
-                >
-                  <p className="font-extrabold text-[#9e0b24]">
-                    {editingModuleId ? `Edit Dokumen (${activeModuleMenu})` : `+ Upload / Tambah ke ${activeModuleMenu}`}
-                  </p>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      required
-                      placeholder="Judul Dokumen / Materi / Berita"
-                      value={moduleForm.title}
-                      onChange={(e) => setModuleForm({ ...moduleForm, title: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Seri Alat / Kategori (mis. FUS-3000P, BCC-3900)"
-                      value={moduleForm.instrument}
-                      onChange={(e) => setModuleForm({ ...moduleForm, instrument: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
-                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-1">Seri / Nama Alat</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Contoh: BCC-3900"
+                          value={qcCalForm.instrument}
+                          onChange={(e) => setQcCalForm({ ...qcCalForm, instrument: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-1">Nomor Lot</label>
+                        <input
+                          type="text"
+                          placeholder="Contoh: LOT-2026-01"
+                          value={qcCalForm.lotNumber}
+                          onChange={(e) => setQcCalForm({ ...qcCalForm, lotNumber: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Parameter / Item Uji</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Contoh: WBC / HGB atau Glucose / PT / INR"
+                        value={qcCalForm.parameter}
+                        onChange={(e) => setQcCalForm({ ...qcCalForm, parameter: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-1">Nilai Terukur / Hasil</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Contoh: 7.42 atau 99.2"
+                          value={qcCalForm.value}
+                          onChange={(e) => setQcCalForm({ ...qcCalForm, value: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white font-semibold"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-1">Satuan</label>
+                        <input
+                          type="text"
+                          placeholder="Contoh: 10^9/L, mg/dL, sec"
+                          value={qcCalForm.unit}
+                          onChange={(e) => setQcCalForm({ ...qcCalForm, unit: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-1">Rentang Target / Ref</label>
+                        <input
+                          type="text"
+                          placeholder="Contoh: 6.50 - 8.20"
+                          value={qcCalForm.targetRange}
+                          onChange={(e) => setQcCalForm({ ...qcCalForm, targetRange: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-1">Status</label>
+                        <select
+                          value={qcCalForm.status}
+                          onChange={(e) => setQcCalForm({ ...qcCalForm, status: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white font-semibold"
+                        >
+                          <option value="In Range">In Range</option>
+                          <option value="Valid">Valid</option>
+                          <option value="Out of Range">Out of Range</option>
+                          <option value="Need Recalibration">Need Recalibration</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Catatan</label>
+                      <textarea
+                        rows={2}
+                        placeholder="Catatan kontrol, kalibrator, atau tindakan korektif..."
+                        value={qcCalForm.notes}
+                        onChange={(e) => setQcCalForm({ ...qcCalForm, notes: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-extrabold"
+                    >
+                      Simpan Nilai {qcCalForm.recordType}
+                    </button>
+                  </form>
+
+                  <div className="lg:col-span-7 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        {['Semua', 'QC', 'Calibrator'].map((tp) => (
+                          <button
+                            key={tp}
+                            type="button"
+                            onClick={() => setQcCalTypeFilter(tp)}
+                            className={`px-3 py-1.5 rounded-full font-bold ${
+                              qcCalTypeFilter === tp
+                                ? 'bg-[#c8102e] text-white'
+                                : 'bg-rose-50 text-slate-700 border border-rose-200'
+                            }`}
+                          >
+                            {tp}
+                          </button>
+                        ))}
+                      </div>
+                      <span className="text-slate-500 font-semibold">{qcCalRecords.length} data tercatat</span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                      {['Semua', ...QC_CAL_CATEGORIES].map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setQcCalCategoryFilter(cat)}
+                          className={`px-3 py-1 rounded-full font-bold shrink-0 ${
+                            qcCalCategoryFilter === cat
+                              ? 'bg-[#9e0b24] text-white'
+                              : 'bg-white text-slate-700 border border-rose-200'
+                          }`}
+                        >
+                          {cat}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {qcCalRecords
+                        .filter(
+                          (item) =>
+                            (qcCalTypeFilter === 'Semua' || item.recordType === qcCalTypeFilter) &&
+                            (qcCalCategoryFilter === 'Semua' || item.category === qcCalCategoryFilter) &&
+                            (!q ||
+                              item.instrument?.toLowerCase().includes(q) ||
+                              item.parameter?.toLowerCase().includes(q) ||
+                              item.category?.toLowerCase().includes(q) ||
+                              item.lotNumber?.toLowerCase().includes(q))
+                        )
+                        .map((item) => (
+                          <div
+                            key={item.id}
+                            className="p-3.5 rounded-2xl border border-rose-200/80 bg-rose-50/40 space-y-2"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="px-2 py-0.5 rounded bg-[#c8102e] text-white text-[10px] font-extrabold">
+                                  {item.recordType}
+                                </span>
+                                <span className="px-2 py-0.5 rounded bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold">
+                                  {item.category}
+                                </span>
+                                <span className="px-2 py-0.5 rounded bg-white border border-rose-200 text-slate-700 text-[10px] font-bold">
+                                  {item.status}
+                                </span>
+                              </div>
+                              {isAdmin && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteQcCal(item.id)}
+                                  className="p-1.5 rounded-lg bg-rose-100 text-[#c8102e]"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+
+                            <div>
+                              <p className="font-extrabold text-slate-900">
+                                {item.instrument} &bull; {item.parameter}
+                              </p>
+                              <p className="text-sm font-extrabold text-[#c8102e] mt-0.5">
+                                {item.value}{' '}
+                                {item.unit && (
+                                  <span className="text-xs font-semibold text-slate-600">{item.unit}</span>
+                                )}
+                              </p>
+                            </div>
+
+                            <div className="text-[11px] text-slate-600 space-y-0.5">
+                              {item.targetRange && <p>Target / Ref: <strong>{item.targetRange}</strong></p>}
+                              {item.lotNumber && <p>Lot: <strong>{item.lotNumber}</strong></p>}
+                              {item.notes && <p className="text-slate-500">{item.notes}</p>}
+                              <p className="text-[10px] text-slate-400 pt-1">
+                                Oleh {item.recordedBy} &bull; {item.createdAt}
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                    </div>
                   </div>
-                  <textarea
-                    rows={2}
-                    placeholder="Ringkasan spesifikasi / presentasi / artikel / berita..."
-                    value={moduleForm.desc}
-                    onChange={(e) => setModuleForm({ ...moduleForm, desc: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
-                  />
-                  <label className="w-full px-3 py-2 rounded-xl border border-dashed border-rose-300 bg-rose-50/60 font-bold flex items-center justify-center gap-1.5 cursor-pointer">
-                    <Upload className="w-4 h-4 text-[#c8102e]" />
-                    <span className="truncate">{moduleForm.fileName || 'Pilih File (PDF / PPT / DOC / Gambar)'}</span>
-                    <input
-                      type="file"
-                      accept=".pdf,.ppt,.pptx,.doc,.docx,image/*"
-                      onChange={(e) => {
-                        if (!requireAdmin()) {
-                          e.target.value = '';
-                          return;
-                        }
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        const reader = new FileReader();
-                        reader.onload = () => {
-                          setModuleForm((prev) => ({
-                            ...prev,
-                            fileName: file.name,
-                            fileUrl: String(reader.result || '')
-                          }));
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <h2 className="text-lg font-extrabold text-slate-900">{activeModuleMenu || 'Modul DIRUI'}</h2>
+                    <p className="text-xs text-slate-500">Halaman khusus materi, dokumen, dan referensi {activeModuleMenu}</p>
+                  </div>
+
+                  {activeModuleMenu === 'Master Product' && (
+                    <div className="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200/80 space-y-2 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="font-extrabold text-[#9e0b24]">Daftar Seri Katalog ({tools.length} Alat)</span>
+                        <button type="button" onClick={() => setActiveNav('catalog')} className="font-bold text-[#c8102e] underline">
+                          Lihat Katalog
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                        {tools.map((toolItem) => (
+                          <div key={toolItem.id} className="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-rose-100">
+                            <span className="font-bold text-slate-800 truncate">{toolItem.name}</span>
+                            <span className="text-[10px] font-bold text-[#c8102e] shrink-0 ml-2">{toolItem.throughput}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 text-xs">
+                    {moduleDocs
+                      .filter(
+                        (m) =>
+                          m.menu === activeModuleMenu &&
+                          (!q ||
+                            m.title?.toLowerCase().includes(q) ||
+                            m.instrument?.toLowerCase().includes(q) ||
+                            m.desc?.toLowerCase().includes(q))
+                      )
+                      .map((item) => (
+                        <div key={item.id} className="p-3.5 rounded-2xl border border-rose-100 bg-rose-50/40 space-y-1.5 flex flex-col justify-between">
+                          <div className="space-y-1.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <span className="inline-block px-2 py-0.5 rounded bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold mb-1">
+                                  {item.instrument}
+                                </span>
+                                <h4 className="font-extrabold text-slate-900">{item.title}</h4>
+                              </div>
+                              {isAdmin && (
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (!requireAdmin()) return;
+                                      setEditingModuleId(item.id);
+                                      setModuleForm({
+                                        menu: item.menu || activeModuleMenu,
+                                        title: item.title || '',
+                                        instrument: item.instrument || '',
+                                        desc: item.desc || '',
+                                        fileName: item.fileName || '',
+                                        fileUrl: item.fileUrl || ''
+                                      });
+                                    }}
+                                    className="px-2 py-1 rounded-lg bg-white border border-rose-200 font-bold"
+                                  >
+                                    Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (!requireAdmin()) return;
+                                      setModuleDocs((prev) => prev.filter((m) => m.id !== item.id));
+                                      deleteDoc(doc(db, 'portal_modules', item.id)).catch(() => {});
+                                    }}
+                                    className="p-1.5 rounded-lg bg-rose-100 text-[#c8102e]"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                            {item.desc && <p className="text-slate-600">{item.desc}</p>}
+                          </div>
+                          <div className="flex items-center justify-between pt-2">
+                            <span className="text-[11px] text-slate-400 truncate">{item.fileName || 'Catatan teks teknis'}</span>
+                            {item.fileUrl && (
+                              <a
+                                href={item.fileUrl}
+                                download={item.fileName || `${item.title}.pdf`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="px-2.5 py-1 rounded-lg bg-[#c8102e] text-white font-bold text-[11px] shrink-0"
+                              >
+                                Unduh
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+
+                  {isAdmin && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!requireAdmin() || !moduleForm.title.trim()) return;
+                        const targetMenu = activeModuleMenu || moduleForm.menu;
+                        const id = editingModuleId || `mod-${Date.now()}`;
+                        const payload = {
+                          id,
+                          menu: targetMenu,
+                          title: moduleForm.title.trim(),
+                          instrument: moduleForm.instrument.trim() || 'DIRUI',
+                          desc: moduleForm.desc.trim(),
+                          fileName: moduleForm.fileName.trim(),
+                          fileUrl: moduleForm.fileUrl || ''
                         };
-                        reader.readAsDataURL(file);
+                        setModuleDocs((prev) =>
+                          editingModuleId ? prev.map((m) => (m.id === id ? payload : m)) : [payload, ...prev]
+                        );
+                        setDoc(doc(db, 'portal_modules', id), payload, { merge: true }).catch(() => {});
+                        setEditingModuleId(null);
+                        setModuleForm({
+                          menu: targetMenu,
+                          title: '',
+                          instrument: '',
+                          desc: '',
+                          fileName: '',
+                          fileUrl: ''
+                        });
                       }}
-                      className="hidden"
-                    />
-                  </label>
-                  <button type="submit" className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">
-                    {editingModuleId ? 'Simpan Perubahan' : 'Upload & Publikasikan'}
-                  </button>
-                </form>
+                      className="pt-3 border-t border-rose-200/80 space-y-2 text-xs max-w-2xl"
+                    >
+                      <p className="font-extrabold text-[#9e0b24]">
+                        {editingModuleId ? `Edit Dokumen (${activeModuleMenu})` : `+ Upload / Tambah ke ${activeModuleMenu}`}
+                      </p>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          required
+                          placeholder="Judul Dokumen / Materi / Berita"
+                          value={moduleForm.title}
+                          onChange={(e) => setModuleForm({ ...moduleForm, title: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                        />
+                        <input
+                          type="text"
+                          placeholder="Seri Alat / Kategori (mis. FUS-3000P, BCC-3900)"
+                          value={moduleForm.instrument}
+                          onChange={(e) => setModuleForm({ ...moduleForm, instrument: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                        />
+                      </div>
+                      <textarea
+                        rows={2}
+                        placeholder="Ringkasan spesifikasi / presentasi / artikel / berita..."
+                        value={moduleForm.desc}
+                        onChange={(e) => setModuleForm({ ...moduleForm, desc: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                      />
+                      <label className="w-full px-3 py-2 rounded-xl border border-dashed border-rose-300 bg-rose-50/60 font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                        <Upload className="w-4 h-4 text-[#c8102e]" />
+                        <span className="truncate">{moduleForm.fileName || 'Pilih File (PDF / PPT / DOC / Gambar)'}</span>
+                        <input
+                          type="file"
+                          accept=".pdf,.ppt,.pptx,.doc,.docx,image/*"
+                          onChange={(e) => {
+                            if (!requireAdmin()) {
+                              e.target.value = '';
+                              return;
+                            }
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            const reader = new FileReader();
+                            reader.onload = () => {
+                              setModuleForm((prev) => ({
+                                ...prev,
+                                fileName: file.name,
+                                fileUrl: String(reader.result || '')
+                              }));
+                            };
+                            reader.readAsDataURL(file);
+                          }}
+                          className="hidden"
+                        />
+                      </label>
+                      <button type="submit" className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">
+                        {editingModuleId ? 'Simpan Perubahan' : 'Upload & Publikasikan'}
+                      </button>
+                    </form>
+                  )}
+                </>
               )}
             </section>
           )}
