@@ -223,9 +223,9 @@ const INITIAL_TOOLS = [
 
 const INITIAL_USERS = [
   { id: 'u-1', fullName: 'Aziz Subarkah', role: 'Service Manager', company: 'PT DIRUI Indonesia', city: 'DKI Jakarta - Jakarta Timur (Cakung)' },
-  { id: 'u-2', fullName: 'Budi Santoso', role: 'Teknisi', company: 'PT Medika Nusantara', city: 'Jawa Barat - Bandung' },
-  { id: 'u-3', fullName: 'Rina Marlina', role: 'ATLM', company: 'RSUD Wilayah Timur', city: 'Sulawesi Selatan - Makassar' },
-  { id: 'u-4', fullName: 'Hendro Wijaya', role: 'Distributor Partner', company: 'PT Mitra Diagnostik', city: 'Jawa Timur - Surabaya' }
+  { id: 'u-2', fullName: 'Khanif Khabiburochman', role: 'Teknisi', company: 'PT Medika Nusantara', city: 'Jawa Barat - Bandung' },
+  { id: 'u-3', fullName: 'Dela Okta', role: 'ATLM', company: 'RSUD Wilayah Timur', city: 'Sulawesi Selatan - Makassar' },
+  { id: 'u-4', fullName: 'Gilang Prasetya', role: 'Distributor Partner', company: 'PT Mitra Diagnostik', city: 'Jawa Timur - Surabaya' }
 ];
 
 const INITIAL_FORUM = [
@@ -238,7 +238,7 @@ const INITIAL_FORUM = [
     location: 'Jawa Barat - Bandung',
     title: 'FUS-3000P muncul peringatan E-312 saat running kontrol pagi, solusinya?',
     body: 'Unit FUS-3000P muncul E-312 setelah ganti Sheath Fluid.',
-    authorLine: 'Oleh: Budi Santoso (Teknisi)',
+    authorLine: 'Oleh: Khanif Khabiburochman (Teknisi)',
     attachments: [],
     aiReply: 'Untuk peringatan E-312 pada FUS-3000P setelah penggantian Sheath Fluid: (1) pastikan botol Sheath Fluid terpasang rapat dan selang tidak terjepit/terlipat, (2) jalankan menu Maintenance -> Debubble sebanyak 2 siklus, (3) tunggu ±3 menit hingga gelembung mikro mereda, lalu jalankan Focus Calibration dan cek ulang kontrol.',
     syncStatus: 'Tersinkron Cloud',
