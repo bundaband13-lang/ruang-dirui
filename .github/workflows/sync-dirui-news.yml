@@ -1,26 +1,4 @@
-name: Sync DIRUI News to Firestore
-
-on:
-  schedule:
-    - cron: '0 */6 * * *'
-  workflow_dispatch:
-
-jobs:
-  sync-news:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Install firebase-admin and cheerio
-        run: npm install firebase-admin cheerio --no-save
-
-      - name: Fetch and push DIRUI news to Firestore
+- name: Fetch and push DIRUI news to Firestore
         env:
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
           FIREBASE_CLIENT_EMAIL: ${{ secrets.FIREBASE_CLIENT_EMAIL }}
@@ -31,6 +9,7 @@ jobs:
             const { getFirestore } = await import("firebase-admin/firestore");
             const cheerio = await import("cheerio").catch(() => null);
             const https = await import("node:https");
+            const crypto = await import("node:crypto");
 
             if (!process.env.FIREBASE_PROJECT_ID || !process.env.FIREBASE_CLIENT_EMAIL || !process.env.FIREBASE_PRIVATE_KEY) {
               console.log("Secrets Firebase belum diisi. Lewati tulis ke Firestore.");
@@ -51,6 +30,7 @@ jobs:
             const html = await new Promise((resolve, reject) => {
               https.get(url, {
                 rejectUnauthorized: false,
+                secureOptions: crypto.constants.SSL_OP_LEGACY_SERVER_CONNECT,
                 headers: { "User-Agent": "Mozilla/5.0 (compatible; DiruiNewsBot/1.0)" }
               }, (res) => {
                 let data = "";
