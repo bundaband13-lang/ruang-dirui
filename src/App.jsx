@@ -1164,34 +1164,56 @@ export default function App() {
     deleteDoc(doc(db, 'portal_modules', id)).catch(() => {});
   };
 
-  const handleSaveQcInsert = (e) => {
-    e.preventDefault();
-    if (!qcInsertForm.title.trim() && !qcInsertForm.fileName) return;
-    const item = {
-      id: `qcc-${Date.now()}`,
-      toolType: selectedToolType,
-      instrument: selectedModel || 'DIRUI',
-      title: qcInsertForm.title.trim() || `Kit Insert QC ${selectedModel} (${qcInsertForm.lotNumber || 'Baru'})`,
-      lotNumber: qcInsertForm.lotNumber.trim() || 'LOT-NEW',
-      effectiveDate: qcInsertForm.effectiveDate || new Date().toISOString().slice(0, 10),
-      expiryDate: qcInsertForm.expiryDate || '-',
-      refUrl: qcInsertForm.refUrl.trim() || 'https://rndheme.com/ProductsAnalyzers.aspx?ManufacturerCode=DIRUI',
-      fileName: qcInsertForm.fileName || '',
-      fileUrl: qcInsertForm.fileUrl || '',
-      notes: qcInsertForm.notes.trim() || 'Kit insert QC / Calibrator.'
-    };
-    setQcCalRecords((prev) => [item, ...prev]);
-    setQcInsertForm({
-      title: '',
-      lotNumber: '',
-      effectiveDate: '2026-12-03',
-      expiryDate: '2027-06-30',
-      refUrl: 'https://rndheme.com/ProductsAnalyzers.aspx?ManufacturerCode=DIRUI',
-      notes: '',
-      fileName: '',
-      fileUrl: ''
-    });
+ const handleSaveQcInsert = async (e) => {
+  e.preventDefault();
+  if (!qcInsertForm.title.trim() && !qcInsertForm.fileName) return;
+
+  const id = `qcc-${Date.now()}`;
+  const cloudFileUrl =
+    qcInsertForm.fileUrl && qcInsertForm.fileUrl.length < 220000
+      ? qcInsertForm.fileUrl
+      : '';
+
+  const item = {
+    id,
+    toolType: selectedToolType,
+    instrument: selectedModel || 'DIRUI',
+    title:
+      qcInsertForm.title.trim() ||
+      `Kit Insert QC ${selectedModel} (${qcInsertForm.lotNumber || 'Baru'})`,
+    lotNumber: qcInsertForm.lotNumber.trim() || 'LOT-NEW',
+    effectiveDate: qcInsertForm.effectiveDate || new Date().toISOString().slice(0, 10),
+    expiryDate: qcInsertForm.expiryDate || '-',
+    refUrl:
+      qcInsertForm.refUrl.trim() ||
+      'https://rndheme.com/ProductsAnalyzers.aspx?ManufacturerCode=DIRUI',
+    fileName: qcInsertForm.fileName || '',
+    fileUrl: qcInsertForm.fileUrl || '',
+    notes: qcInsertForm.notes.trim() || 'Kit insert QC / Calibrator.'
   };
+
+  setQcCalRecords((prev) => [item, ...prev]);
+
+  try {
+    await setDoc(doc(db, 'portal_qc_calibrator', id), {
+      ...item,
+      fileUrl: cloudFileUrl
+    });
+  } catch (err) {
+    console.error('Gagal sinkron ke Firestore:', err);
+  }
+
+  setQcInsertForm({
+    title: '',
+    lotNumber: '',
+    effectiveDate: '2026-12-03',
+    expiryDate: '2027-06-30',
+    refUrl: 'https://rndheme.com/ProductsAnalyzers.aspx?ManufacturerCode=DIRUI',
+    notes: '',
+    fileName: '',
+    fileUrl: ''
+  });
+};
 
   const handleAddSpecRow = (e) => {
     e.preventDefault();
