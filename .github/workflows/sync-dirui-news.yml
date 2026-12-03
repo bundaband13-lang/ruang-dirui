@@ -1,26 +1,4 @@
-name: Sync DIRUI News to Firestore
-
-on:
-  schedule:
-    - cron: '0 */6 * * *'
-  workflow_dispatch:
-
-jobs:
-  sync-news:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Install firebase-admin and cheerio
-        run: npm install firebase-admin cheerio --no-save
-
-      - name: Fetch and push DIRUI news to Firestore
+- name: Fetch and push DIRUI news to Firestore
         env:
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
           FIREBASE_CLIENT_EMAIL: ${{ secrets.FIREBASE_CLIENT_EMAIL }}
@@ -53,7 +31,10 @@ jobs:
               https.get(url, {
                 rejectUnauthorized: false,
                 secureOptions: crypto.constants.SSL_OP_LEGACY_SERVER_CONNECT,
-                headers: { "User-Agent": "Mozilla/5.0 (compatible; DiruiNewsBot/1.0)" }
+                headers: {
+                  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+                  "Accept-Language": "en-US,en;q=0.9"
+                }
               }, (res) => {
                 let data = "";
                 res.on("data", (chunk) => { data += chunk; });
@@ -61,13 +42,22 @@ jobs:
               }).on("error", reject);
             });
 
+            console.log("Panjang HTML terambil:", html.length);
+
             let items = [];
             if (cheerio) {
               const $ = cheerio.load(html);
               $("a").each((_, el) => {
-                const title = $(el).text().trim().replace(/\s+/g, " ");
-                const href = $(el).attr("href") || "";
-                if (title.length > 25 && href.includes("news")) {
+                const rawTitle = $(el).attr("title") || $(el).text() || "";
+                const title = rawTitle.trim().replace(/\s+/g, " ");
+                const href = ($(el).attr("href") || "").trim();
+                const isNewsLink =
+                  href.includes("news") ||
+                  href.includes("detail") ||
+                  href.includes("article") ||
+                  href.includes("/id/");
+
+                if (title.length > 15 && href && !href.startsWith("javascript") && isNewsLink) {
                   const fullUrl = href.startsWith("http") ? href : new URL(href, url).toString();
                   items.push({ title, url: fullUrl });
                 }
@@ -78,6 +68,8 @@ jobs:
             for (const it of items) {
               if (!uniqueMap.has(it.title)) uniqueMap.set(it.title, it);
             }
+
+            console.log("Jumlah kandidat berita unik:", uniqueMap.size);
 
             let added = 0;
             for (const [, it] of uniqueMap) {
