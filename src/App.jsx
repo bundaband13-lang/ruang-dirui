@@ -529,6 +529,26 @@ const INITIAL_TRAININGS = [
   }
 ];
 
+const DIRUI_DRIVE_ENDPOINT =
+  'https://script.google.com/macros/s/AKfycbxh_KBf8aY_ivx6EgRhi-Nk1p1vawIVX9nsVptmpfoSf8KtG506fmmMDKk9Z_r2fXlb/exec';
+const DIRUI_DRIVE_FOLDER_ID = '1K8S-C-UR_lvh8OA4-A-Uh9UwaJkIpSdM';
+
+async function loadDiruiDriveItems(folderId = DIRUI_DRIVE_FOLDER_ID, q = '') {
+  const params = new URLSearchParams();
+  if (folderId) params.set('folderId', folderId);
+  if (q && q.trim()) params.set('q', q.trim());
+
+  const url = `${DIRUI_DRIVE_ENDPOINT}?${params.toString()}`;
+  const res = await fetch(url);
+  const data = await res.json();
+
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error || 'Gagal mengambil file dari Google Drive');
+  }
+
+  return Array.isArray(data.items) ? data.items : [];
+}
+
 function buildInquiryMessage(tool) {
   return [
     'Halo Tim DIRUI (Aziz Subarkah), saya ingin menanyakan info/ketersediaan:',
@@ -961,6 +981,25 @@ export default function App() {
     mediaType: ''
   });
   const [uploadStatusMsg, setUploadStatusMsg] = useState('');
+
+  const [driveItems, setDriveItems] = useState([]);
+  const [driveSyncing, setDriveSyncing] = useState(false);
+
+  const syncDiruiDrive = async (keyword = '') => {
+    setDriveSyncing(true);
+    try {
+      const list = await loadDiruiDriveItems(DIRUI_DRIVE_FOLDER_ID, keyword);
+      setDriveItems(list);
+    } catch (err) {
+      console.error('Drive sync error:', err);
+    } finally {
+      setDriveSyncing(false);
+    }
+  };
+
+  useEffect(() => {
+    syncDiruiDrive();
+  }, []);
 
   const [trainingSchedules, setTrainingSchedules] = useState(() => {
     try {
@@ -2638,6 +2677,62 @@ export default function App() {
                         </div>
                       </div>
                     ))}
+                  </div>
+
+                  <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50/40 p-4 space-y-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h4 className="font-extrabold text-sm text-slate-900">
+                          File Google Drive ({driveItems.length})
+                        </h4>
+                        <p className="text-[11px] text-slate-500">
+                          Sinkron langsung dari folder Drive untuk PPTX, PDF, dan video ukuran besar.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => syncDiruiDrive(searchQuery)}
+                        disabled={driveSyncing}
+                        className="px-3.5 py-2 rounded-xl bg-[#c8102e] text-white font-bold disabled:opacity-60"
+                      >
+                        {driveSyncing ? 'Sync...' : 'Sync Drive'}
+                      </button>
+                    </div>
+
+                    <div className="divide-y divide-rose-100 bg-white rounded-2xl border border-rose-200 px-3">
+                      {driveItems.length === 0 ? (
+                        <p className="py-4 text-center text-slate-500">
+                          Belum ada file yang dimuat atau klik <strong>Sync Drive</strong>.
+                        </p>
+                      ) : (
+                        driveItems.map((item) => (
+                          <div
+                            key={item.id}
+                            className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+                          >
+                            <span className="font-bold text-slate-800 break-all">{item.name}</span>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <a
+                                href={item.previewUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="px-3 py-1 rounded-lg border border-rose-200 text-slate-700 font-bold"
+                              >
+                                Preview
+                              </a>
+                              <a
+                                href={item.downloadUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold"
+                              >
+                                Download
+                              </a>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
                   </div>
                 </div>
               )}
