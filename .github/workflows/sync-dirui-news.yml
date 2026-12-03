@@ -17,6 +17,9 @@ jobs:
         with:
           node-version: '20'
 
+      - name: Install firebase-admin and cheerio
+        run: npm install firebase-admin cheerio --no-save
+
       - name: Fetch and push DIRUI news to Firestore
         env:
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
