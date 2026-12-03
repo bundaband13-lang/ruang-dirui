@@ -16,7 +16,7 @@ import {
 } from 'firebase/auth';
 import {
   collection, doc, setDoc, getDoc, updateDoc,
-  deleteDoc, onSnapshot
+  deleteDoc, onSnapshot, addDoc, query, orderBy
 } from 'firebase/firestore';
 import { auth, db } from './firebase';
 
@@ -32,6 +32,7 @@ const LOCAL_MODULES_KEY = 'dirui_assistant_module_docs_v2';
 const LOCAL_MODELS_BY_TYPE_KEY = 'dirui_assistant_models_by_type_v1';
 const LOCAL_TOOLS_KEY = 'dirui_assistant_marketplace_tools_v1';
 const LOCAL_TRAININGS_KEY = 'dirui_assistant_training_schedules_v1';
+const LOCAL_NEWS_CARDS_KEY = 'dirui_assistant_news_cards_v1';
 const FORUM_CHANNEL_NAME = 'dirui_forum_sync_v2';
 
 const WA_TEAM_NUMBER = '6282218924300';
@@ -458,20 +459,6 @@ const INITIAL_MODULE_DOCS = [
     fileUrl: '',
     mediaUrl: '',
     mediaType: ''
-  },
-  {
-    id: 'mod-berita-1',
-    menu: 'Update Berita DIRUI',
-    docCategory: 'Portal Berita DIRUI',
-    toolType: 'Hematology',
-    instrument: 'BF-6900',
-    publishedAt: '2026-12-03',
-    title: 'Dukungan Teknis & Pelatihan Aplikasi DIRUI di Berbagai Wilayah',
-    desc: 'Portal berita & pembaruan layanan teknis DIRUI dengan dukungan foto, video, dan dokumen lampiran.',
-    fileName: 'Buletin_DIRUI_Desember_2026.pdf',
-    fileUrl: '',
-    mediaUrl: '',
-    mediaType: ''
   }
 ];
 
@@ -531,11 +518,6 @@ const INITIAL_TRAININGS = [
 
 const DIRUI_DRIVE_ENDPOINT =
   'https://script.google.com/macros/s/AKfycbwq2AeOXV8wXB-7YtzocaWSlaPSPIrgEDfZprg8ESiUQVUzzW8Z88PUoxnAqIClC_O3/exec';
-const DIRUI_DRIVE_FOLDER_ID = '1KIUD_OmR5MEsfcK70PqD4dyMsBB65jPi';
-const DIRUI_DRIVE_FOLDERS_BY_MENU = {
-  'Master Product': '1KIUD_OmR5MEsfcK70PqD4dyMsBB65jPi',
-  'Modul Presentasi': '1YXhimybom0nSTI9159C1QRY3ymXcWeyp'
-};
 
 async function loadDiruiDriveItems(folderId = '', q = '') {
   const params = new URLSearchParams();
@@ -976,6 +958,27 @@ export default function App() {
     }
   });
 
+  const [diruiNewsList, setDiruiNewsList] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LOCAL_NEWS_CARDS_KEY) || '[]');
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  });
+  const [cloudNewsList, setCloudNewsList] = useState([]);
+  const [newsStatusMsg, setNewsStatusMsg] = useState('');
+  const [newsForm, setNewsForm] = useState({
+    sourceUrl: '',
+    title: '',
+    excerpt: '',
+    imageUrl: '',
+    dayBadge: '',
+    monthYearBadge: '',
+    category: 'news_en'
+  });
+  const [savingNews, setSavingNews] = useState(false);
+
   const [docForm, setDocForm] = useState({
     docCategory: 'User Manual',
     title: '',
@@ -1091,6 +1094,87 @@ export default function App() {
   }, [moduleDocs]);
 
   useEffect(() => {
+    try { localStorage.setItem(LOCAL_NEWS_CARDS_KEY, JSON.stringify(diruiNewsList)); } catch {}
+  }, [diruiNewsList]);
+
+  useEffect(() => {
+    try {
+      const qNews = query(collection(db, 'dirui_news'), orderBy('createdAt', 'desc'));
+      return onSnapshot(
+        qNews,
+        (snap) => {
+          setCloudNewsList(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        },
+        (err) => {
+          console.warn('Firestore dirui_news listener:', err?.message || err);
+        }
+      );
+    } catch {
+      return () => {};
+    }
+  }, []);
+
+  const mergedDiruiNewsList = React.useMemo(() => {
+    const byKey = new Map();
+    [...cloudNewsList, ...diruiNewsList].forEach((item) => {
+      const key = item.id || item.sourceUrl || item.title;
+      if (!key) return;
+      if (!byKey.has(key)) byKey.set(key, item);
+    });
+    return Array.from(byKey.values()).sort((a, b) =>
+      String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
+    );
+  }, [cloudNewsList, diruiNewsList]);
+
+  const handleSaveDiruiNewsCard = async (e) => {
+    e.preventDefault();
+    setNewsStatusMsg('');
+    if (!newsForm.sourceUrl.trim() || !newsForm.title.trim()) {
+      setNewsStatusMsg('Link Berita dan Judul Berita wajib diisi.');
+      return;
+    }
+
+    setSavingNews(true);
+    const newItem = {
+      sourceUrl: newsForm.sourceUrl.trim(),
+      title: newsForm.title.trim(),
+      excerpt: newsForm.excerpt.trim(),
+      imageUrl: newsForm.imageUrl.trim() || DEFAULT_TOOL_IMG,
+      dayBadge: newsForm.dayBadge.trim() || '03',
+      monthYearBadge: newsForm.monthYearBadge.trim() || '2026.12',
+      category: newsForm.category.trim() || 'news_en',
+      source: 'DIRUI INDUSTRIAL CO.,LTD.',
+      views: 0,
+      published: true,
+      createdAt: new Date().toISOString()
+    };
+
+    try {
+      const docRef = await addDoc(collection(db, 'dirui_news'), newItem);
+      const savedWithId = { id: docRef.id, ...newItem };
+      setDiruiNewsList((prev) => [savedWithId, ...prev]);
+      setNewsStatusMsg('Berita berhasil disimpan ke Firestore.');
+    } catch (err) {
+      const localItem = { id: `local-news-${Date.now()}`, ...newItem };
+      setDiruiNewsList((prev) => [localItem, ...prev]);
+      setNewsStatusMsg(
+        `Tersimpan lokal di browser (${err?.code || err?.message || 'cek Firestore Rules'}).`
+      );
+    } finally {
+      setNewsForm({
+        sourceUrl: '',
+        title: '',
+        excerpt: '',
+        imageUrl: '',
+        dayBadge: '',
+        monthYearBadge: '',
+        category: 'news_en'
+      });
+      setSavingNews(false);
+    }
+  };
+
+  useEffect(() => {
     try { localStorage.setItem(LOCAL_MODELS_BY_TYPE_KEY, JSON.stringify(modelsByType)); } catch {}
   }, [modelsByType]);
 
@@ -1150,25 +1234,6 @@ export default function App() {
     e.target.value = '';
   };
 
-  const handleNewsMediaPick = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      if (file.type.startsWith('image/')) {
-        const imgUrl = await compressPhoto(file, 720, 0.8);
-        setDocForm((prev) => ({ ...prev, mediaUrl: imgUrl, mediaType: 'image' }));
-      } else {
-        const mediaUrl = await readFileAsDataUrl(file);
-        const mType = file.type.startsWith('video/') ? 'video' : 'file';
-        setDocForm((prev) => ({ ...prev, mediaUrl, mediaType: mType }));
-      }
-      setUploadStatusMsg(`Media berita "${file.name}" siap dilampirkan.`);
-    } catch (err) {
-      setUploadStatusMsg(err.message || 'Gagal memproses media.');
-    }
-    e.target.value = '';
-  };
-
   const handleSaveModuleDoc = async (e) => {
     e.preventDefault();
     if (!docForm.title.trim()) return;
@@ -1208,56 +1273,56 @@ export default function App() {
     deleteDoc(doc(db, 'portal_modules', id)).catch(() => {});
   };
 
- const handleSaveQcInsert = async (e) => {
-  e.preventDefault();
-  if (!qcInsertForm.title.trim() && !qcInsertForm.fileName) return;
+  const handleSaveQcInsert = async (e) => {
+    e.preventDefault();
+    if (!qcInsertForm.title.trim() && !qcInsertForm.fileName) return;
 
-  const id = `qcc-${Date.now()}`;
-  const cloudFileUrl =
-    qcInsertForm.fileUrl && qcInsertForm.fileUrl.length < 220000
-      ? qcInsertForm.fileUrl
-      : '';
+    const id = `qcc-${Date.now()}`;
+    const cloudFileUrl =
+      qcInsertForm.fileUrl && qcInsertForm.fileUrl.length < 220000
+        ? qcInsertForm.fileUrl
+        : '';
 
-  const item = {
-    id,
-    toolType: selectedToolType,
-    instrument: selectedModel || 'DIRUI',
-    title:
-      qcInsertForm.title.trim() ||
-      `Kit Insert QC ${selectedModel} (${qcInsertForm.lotNumber || 'Baru'})`,
-    lotNumber: qcInsertForm.lotNumber.trim() || 'LOT-NEW',
-    effectiveDate: qcInsertForm.effectiveDate || new Date().toISOString().slice(0, 10),
-    expiryDate: qcInsertForm.expiryDate || '-',
-    refUrl:
-      qcInsertForm.refUrl.trim() ||
-      'https://rndheme.com/ProductsAnalyzers.aspx?ManufacturerCode=DIRUI',
-    fileName: qcInsertForm.fileName || '',
-    fileUrl: qcInsertForm.fileUrl || '',
-    notes: qcInsertForm.notes.trim() || 'Kit insert QC / Calibrator.'
-  };
+    const item = {
+      id,
+      toolType: selectedToolType,
+      instrument: selectedModel || 'DIRUI',
+      title:
+        qcInsertForm.title.trim() ||
+        `Kit Insert QC ${selectedModel} (${qcInsertForm.lotNumber || 'Baru'})`,
+      lotNumber: qcInsertForm.lotNumber.trim() || 'LOT-NEW',
+      effectiveDate: qcInsertForm.effectiveDate || new Date().toISOString().slice(0, 10),
+      expiryDate: qcInsertForm.expiryDate || '-',
+      refUrl:
+        qcInsertForm.refUrl.trim() ||
+        'https://rndheme.com/ProductsAnalyzers.aspx?ManufacturerCode=DIRUI',
+      fileName: qcInsertForm.fileName || '',
+      fileUrl: qcInsertForm.fileUrl || '',
+      notes: qcInsertForm.notes.trim() || 'Kit insert QC / Calibrator.'
+    };
 
-  setQcCalRecords((prev) => [item, ...prev]);
+    setQcCalRecords((prev) => [item, ...prev]);
 
-  try {
-    await setDoc(doc(db, 'portal_qc_calibrator', id), {
-      ...item,
-      fileUrl: cloudFileUrl
+    try {
+      await setDoc(doc(db, 'portal_qc_calibrator', id), {
+        ...item,
+        fileUrl: cloudFileUrl
+      });
+    } catch (err) {
+      console.error('Gagal sinkron ke Firestore:', err);
+    }
+
+    setQcInsertForm({
+      title: '',
+      lotNumber: '',
+      effectiveDate: '2026-12-03',
+      expiryDate: '2027-06-30',
+      refUrl: 'https://rndheme.com/ProductsAnalyzers.aspx?ManufacturerCode=DIRUI',
+      notes: '',
+      fileName: '',
+      fileUrl: ''
     });
-  } catch (err) {
-    console.error('Gagal sinkron ke Firestore:', err);
-  }
-
-  setQcInsertForm({
-    title: '',
-    lotNumber: '',
-    effectiveDate: '2026-12-03',
-    expiryDate: '2027-06-30',
-    refUrl: 'https://rndheme.com/ProductsAnalyzers.aspx?ManufacturerCode=DIRUI',
-    notes: '',
-    fileName: '',
-    fileUrl: ''
-  });
-};
+  };
 
   const handleAddSpecRow = (e) => {
     e.preventDefault();
@@ -1874,6 +1939,7 @@ export default function App() {
       tools,
       ivdSpecs,
       moduleDocs,
+      diruiNewsList: mergedDiruiNewsList,
       qcCalRecords,
       videoGuides,
       trainingSchedules,
@@ -1891,6 +1957,7 @@ export default function App() {
   const openMenuScreen = (menuLabel) => {
     setActiveModuleMenu(menuLabel);
     setUploadStatusMsg('');
+    setNewsStatusMsg('');
     setDocForm({
       docCategory: menuLabel === 'Master Product' ? 'User Manual' : menuLabel,
       title: '',
@@ -1986,9 +2053,16 @@ export default function App() {
     return matchType && matchModel && matchSearch;
   });
 
+  const filteredDiruiNews = mergedDiruiNewsList.filter(
+    (item) =>
+      !q ||
+      item.title?.toLowerCase().includes(q) ||
+      item.excerpt?.toLowerCase().includes(q) ||
+      item.sourceUrl?.toLowerCase().includes(q)
+  );
+
   return (
     <div className="min-h-screen w-full bg-gradient-to-b from-[#ffe4ea] via-[#ffd6e0] to-[#ffeef2] text-slate-900 pb-24">
-      {/* TOP BAR FULL-WIDTH */}
       <header className="w-full bg-gradient-to-r from-[#9e0b24] via-[#c8102e] to-[#e11d48] text-white shadow-md px-4 lg:px-8 py-4">
         <div className={`w-full mx-auto space-y-3.5 ${isDesktopMode ? 'max-w-full' : 'max-w-md'}`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2128,7 +2202,6 @@ export default function App() {
       </header>
 
       <main className={`w-full mx-auto px-4 lg:px-8 mt-5 ${isDesktopMode ? 'max-w-full' : 'max-w-md'}`}>
-        {/* LAYAR UTAMA */}
         {activeNav === 'home' && (
           <section className="w-full space-y-3">
             <div className="flex items-center justify-between px-1">
@@ -2154,6 +2227,8 @@ export default function App() {
                     ? qcCalRecords.length
                     : tile.label === 'Jadwal Training'
                     ? trainingSchedules.length
+                    : tile.label === 'Update Berita DIRUI'
+                    ? mergedDiruiNewsList.length
                     : moduleDocs.filter((m) => m.menu === tile.label).length;
                 return (
                   <button
@@ -2181,7 +2256,6 @@ export default function App() {
           </section>
         )}
 
-        {/* LAYAR TERPISAH MENU */}
         {activeNav === 'module_page' && (
           <section className="w-full bg-white/95 rounded-3xl p-5 lg:p-6 shadow-sm border border-rose-200 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-rose-100">
@@ -2195,64 +2269,235 @@ export default function App() {
               <span className="text-xs font-extrabold uppercase text-[#9e0b24]">{activeModuleMenu}</span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-3 text-xs">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
-                    Tipe Alat
-                  </label>
-                  <select
-                    value={selectedToolType}
-                    onChange={(e) => handleSelectToolType(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white font-bold text-slate-900"
-                  >
-                    {TOOL_TYPES.map((tp) => (
-                      <option key={tp} value={tp}>{tp}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
-                    Model Alat ({selectedToolType})
-                  </label>
-                  <div className="flex items-center gap-2">
+            {activeModuleMenu !== 'Update Berita DIRUI' && (
+              <div className="p-4 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-3 text-xs">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
+                      Tipe Alat
+                    </label>
                     <select
-                      value={selectedModel}
-                      onChange={(e) => setSelectedModel(e.target.value)}
-                      className="flex-1 px-3 py-2 rounded-xl border border-rose-200 bg-white font-bold text-slate-900"
+                      value={selectedToolType}
+                      onChange={(e) => handleSelectToolType(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white font-bold text-slate-900"
                     >
-                      {activeModelsForType.map((mdl) => (
-                        <option key={mdl} value={mdl}>{mdl}</option>
+                      {TOOL_TYPES.map((tp) => (
+                        <option key={tp} value={tp}>{tp}</option>
                       ))}
                     </select>
-                    <button
-                      type="button"
-                      onClick={handleRemoveSelectedModel}
-                      className="px-3 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-[#c8102e] font-bold inline-flex items-center gap-1 shrink-0"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" /> Hapus
-                    </button>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
+                      Model Alat ({selectedToolType})
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={selectedModel}
+                        onChange={(e) => setSelectedModel(e.target.value)}
+                        className="flex-1 px-3 py-2 rounded-xl border border-rose-200 bg-white font-bold text-slate-900"
+                      >
+                        {activeModelsForType.map((mdl) => (
+                          <option key={mdl} value={mdl}>{mdl}</option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={handleRemoveSelectedModel}
+                        className="px-3 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-[#c8102e] font-bold inline-flex items-center gap-1 shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> Hapus
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <form onSubmit={handleAddModelToType} className="flex flex-wrap items-center gap-2 pt-1">
-                <input
-                  type="text"
-                  value={newModelInput}
-                  onChange={(e) => setNewModelInput(e.target.value)}
-                  placeholder={`Tambah model baru ke ${selectedToolType} (contoh: BF-6900)...`}
-                  className="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl border border-rose-200 bg-white text-xs"
-                />
-                <button
-                  type="submit"
-                  className="px-3.5 py-1.5 rounded-xl bg-[#c8102e] text-white font-bold inline-flex items-center gap-1"
+                <form onSubmit={handleAddModelToType} className="flex flex-wrap items-center gap-2 pt-1">
+                  <input
+                    type="text"
+                    value={newModelInput}
+                    onChange={(e) => setNewModelInput(e.target.value)}
+                    placeholder={`Tambah model baru ke ${selectedToolType} (contoh: BF-6900)...`}
+                    className="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl border border-rose-200 bg-white text-xs"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3.5 py-1.5 rounded-xl bg-[#c8102e] text-white font-bold inline-flex items-center gap-1"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Tambah Model
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {activeModuleMenu === 'Update Berita DIRUI' && (
+              <div className="space-y-5 text-xs">
+                <div>
+                  <h2 className="text-lg font-extrabold text-slate-900">Update Berita DIRUI</h2>
+                  <p className="text-xs text-slate-500">
+                    Input link berita manual &amp; tampilkan dalam format kartu berita DIRUI.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={handleSaveDiruiNewsCard}
+                  className="p-4 rounded-2xl border border-rose-200 bg-rose-50/40 space-y-3"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Tambah Model
-                </button>
-              </form>
-            </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
+                        Link Berita (URL) *
+                      </label>
+                      <input
+                        type="url"
+                        required
+                        placeholder="https://en.dirui.com.cn/news/detail?id=260727&type=news_en"
+                        value={newsForm.sourceUrl}
+                        onChange={(e) => setNewsForm({ ...newsForm, sourceUrl: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
+                        Judul Berita *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Beyond Every Result: DIRUI Connects Clinical Insights..."
+                        value={newsForm.title}
+                        onChange={(e) => setNewsForm({ ...newsForm, title: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
+                        URL Gambar Banner
+                      </label>
+                      <input
+                        type="url"
+                        placeholder="https://..."
+                        value={newsForm.imageUrl}
+                        onChange={(e) => setNewsForm({ ...newsForm, imageUrl: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border bg-white"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
+                          Tanggal (Hari)
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={2}
+                          placeholder="25"
+                          value={newsForm.dayBadge}
+                          onChange={(e) => setNewsForm({ ...newsForm, dayBadge: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
+                          Tahun.Bulan
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="2026.11"
+                          value={newsForm.monthYearBadge}
+                          onChange={(e) => setNewsForm({ ...newsForm, monthYearBadge: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border bg-white"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
+                      Ringkasan Singkat
+                    </label>
+                    <textarea
+                      rows={2}
+                      placeholder="Ringkasan singkat berita..."
+                      value={newsForm.excerpt}
+                      onChange={(e) => setNewsForm({ ...newsForm, excerpt: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border bg-white"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {newsStatusMsg ? (
+                      <p className="text-[11px] font-bold text-[#9e0b24]">{newsStatusMsg}</p>
+                    ) : (
+                      <span />
+                    )}
+                    <button
+                      type="submit"
+                      disabled={savingNews}
+                      className="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-bold disabled:opacity-60"
+                    >
+                      {savingNews ? 'Menyimpan...' : 'Simpan Berita'}
+                    </button>
+                  </div>
+                </form>
+
+                <div className={`grid gap-5 ${isDesktopMode ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'}`}>
+                  {filteredDiruiNews.map((item) => (
+                    <article
+                      key={item.id}
+                      onClick={() => {
+                        if (item.sourceUrl) window.open(item.sourceUrl, '_blank', 'noopener,noreferrer');
+                      }}
+                      className="cursor-pointer bg-white rounded-2xl border border-rose-200 shadow-sm hover:shadow-md transition overflow-hidden flex flex-col justify-between"
+                    >
+                      <div>
+                        <div className="relative h-52 bg-rose-50 overflow-hidden">
+                          <img
+                            src={item.imageUrl || DEFAULT_TOOL_IMG}
+                            alt={item.title}
+                            className="w-full h-full object-cover"
+                          />
+                          <div className="absolute top-3 right-3 bg-orange-500 text-white rounded-lg px-2.5 py-1 text-center leading-tight shadow">
+                            <div className="text-base font-extrabold">{item.dayBadge || '03'}</div>
+                            <div className="text-[10px] font-semibold">{item.monthYearBadge || '2026.12'}</div>
+                          </div>
+                        </div>
+
+                        <div className="p-4 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="px-3 py-0.5 rounded-full bg-orange-100 text-orange-600 text-[11px] font-bold">
+                              {item.category || 'news_en'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDiruiNewsList((prev) => prev.filter((x) => x.id !== item.id));
+                                setCloudNewsList((prev) => prev.filter((x) => x.id !== item.id));
+                                deleteDoc(doc(db, 'dirui_news', item.id)).catch(() => {});
+                              }}
+                              className="text-[11px] font-bold text-[#c8102e] hover:underline"
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                          <h3 className="text-base font-extrabold text-slate-900 line-clamp-2">
+                            {item.title}
+                          </h3>
+                          {item.excerpt && (
+                            <p className="text-xs text-slate-500 line-clamp-2">{item.excerpt}</p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="px-4 py-2.5 border-t border-rose-100 flex items-center justify-between text-[11px] text-slate-400">
+                        <span>{item.source || 'DIRUI INDUSTRIAL CO.,LTD.'}</span>
+                        <span>👁 {item.views ?? 0}</span>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {activeModuleMenu === 'Spesification Alat' && (
               <div className="space-y-4">
@@ -2538,7 +2783,8 @@ export default function App() {
 
             {activeModuleMenu !== 'Spesification Alat' &&
               activeModuleMenu !== 'QC & Calibrator' &&
-              activeModuleMenu !== 'Jadwal Training' && (
+              activeModuleMenu !== 'Jadwal Training' &&
+              activeModuleMenu !== 'Update Berita DIRUI' && (
                 <div className="space-y-4">
                   <div>
                     <h2 className="text-lg font-extrabold text-slate-900">
@@ -2547,8 +2793,6 @@ export default function App() {
                     <p className="text-xs text-slate-500">
                       {activeModuleMenu === 'Master Product'
                         ? 'Penyimpanan arsip User Manual, Service Manual, SOP, dan dokumen teknis — tersimpan dan bisa langsung dibuka.'
-                        : activeModuleMenu === 'Update Berita DIRUI'
-                        ? 'Portal berita & pembaruan DIRUI dengan dukungan upload foto, video, dan dokumen lampiran.'
                         : `Kelola dan buka langsung dokumen/materi ${activeModuleMenu}.`}
                     </p>
                   </div>
@@ -2579,7 +2823,7 @@ export default function App() {
                       <input
                         type="text"
                         required
-                        placeholder={activeModuleMenu === 'Update Berita DIRUI' ? 'Judul Berita DIRUI' : 'Judul Dokumen / Materi'}
+                        placeholder="Judul Dokumen / Materi"
                         value={docForm.title}
                         onChange={(e) => setDocForm({ ...docForm, title: e.target.value })}
                         className={`${activeModuleMenu === 'Master Product' ? 'md:col-span-2' : 'md:col-span-3'} px-3 py-2 rounded-xl border bg-white`}
@@ -2587,7 +2831,7 @@ export default function App() {
                     </div>
 
                     <textarea
-                      rows={activeModuleMenu === 'Update Berita DIRUI' ? 3 : 2}
+                      rows={2}
                       placeholder="Ringkasan / isi informasi..."
                       value={docForm.desc}
                       onChange={(e) => setDocForm({ ...docForm, desc: e.target.value })}
@@ -2606,19 +2850,6 @@ export default function App() {
                             className="hidden"
                           />
                         </label>
-
-                        {activeModuleMenu === 'Update Berita DIRUI' && (
-                          <label className="px-3.5 py-2 rounded-xl border border-rose-200 bg-white font-bold text-slate-800 inline-flex items-center gap-1.5 cursor-pointer">
-                            <ImageIcon className="w-4 h-4 text-[#c8102e]" />
-                            <span>{docForm.mediaType ? `Media (${docForm.mediaType}) Terpilih` : 'Upload Foto / Video Berita'}</span>
-                            <input
-                              type="file"
-                              accept="image/*,video/*,.pdf"
-                              onChange={handleNewsMediaPick}
-                              className="hidden"
-                            />
-                          </label>
-                        )}
                       </div>
 
                       <button type="submit" className="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-bold">
@@ -2631,22 +2862,6 @@ export default function App() {
                     {filteredMenuItems.map((item) => (
                       <div key={item.id} className="p-4 rounded-2xl border border-rose-200 bg-white space-y-2.5 flex flex-col justify-between">
                         <div className="space-y-2">
-                          {item.mediaUrl && item.mediaType === 'image' && (
-                            <img
-                              src={item.mediaUrl}
-                              alt={item.title}
-                              className="w-full h-40 object-cover rounded-xl border border-rose-100"
-                            />
-                          )}
-                          {item.mediaUrl && item.mediaType === 'video' && (
-                            <video
-                              src={item.mediaUrl}
-                              controls
-                              playsInline
-                              preload="metadata"
-                              className="w-full h-40 object-cover rounded-xl bg-black"
-                            />
-                          )}
                           <div className="flex items-center justify-between gap-2">
                             <span className="px-2 py-0.5 rounded bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold">
                               {item.docCategory || item.menu} &bull; {item.instrument}
@@ -2659,9 +2874,6 @@ export default function App() {
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
-                          {item.publishedAt && (
-                            <p className="text-[10px] text-slate-400 font-semibold">{item.publishedAt}</p>
-                          )}
                           <h4 className="font-extrabold text-sm text-slate-900">{item.title}</h4>
                           <p className="text-slate-600">{item.desc}</p>
                           {item.fileName && (
@@ -2752,7 +2964,6 @@ export default function App() {
           </section>
         )}
 
-        {/* KATALOG MARKETPLACE */}
         {activeNav === 'catalog' && (
           <section className="w-full space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2917,7 +3128,6 @@ export default function App() {
           </section>
         )}
 
-        {/* KELOLA KONTEN, VIDEO PANDUAN ANDROID/DESKTOP & DAFTAR PENGGUNA */}
         {activeNav === 'admin' && (
           <section className="w-full bg-white/95 rounded-3xl p-5 lg:p-6 shadow-sm border border-rose-200 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-rose-100">
@@ -3128,7 +3338,6 @@ export default function App() {
           </section>
         )}
 
-        {/* PROFIL */}
         {activeNav === 'profile' && (
           <section className={`w-full bg-white/95 rounded-3xl p-5 lg:p-6 shadow-sm border border-rose-200/80 space-y-4 ${isDesktopMode ? 'max-w-3xl' : ''}`}>
             <div className="flex items-center justify-between gap-2">
@@ -3228,7 +3437,6 @@ export default function App() {
         )}
       </main>
 
-      {/* MODAL VIDEO PLAYER */}
       {activeVideoModal && (
         <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50">
           <div className="bg-slate-950 text-white rounded-3xl p-5 w-full max-w-2xl space-y-3 border border-white/15">
@@ -3260,7 +3468,6 @@ export default function App() {
         </div>
       )}
 
-      {/* MODAL PREVIEW FILE LANGSUNG */}
       {previewDoc && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-3xl p-5 w-full max-w-3xl max-h-[85vh] flex flex-col gap-3">
@@ -3304,7 +3511,6 @@ export default function App() {
         </div>
       )}
 
-      {/* FLOATING CHAT / TANYA JAWAB + NOTIFIKASI DI POJOK KANAN BAWAH */}
       <div className="fixed bottom-20 right-4 lg:bottom-6 lg:right-6 z-40">
         <button
           type="button"
@@ -3501,7 +3707,6 @@ export default function App() {
         </div>
       )}
 
-      {/* Modal Tambah / Edit Produk Marketplace */}
       {showToolModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-3xl p-5 w-full max-w-lg max-h-[88vh] overflow-y-auto space-y-3">
@@ -3579,7 +3784,6 @@ export default function App() {
         </div>
       )}
 
-      {/* Modal Buat Pertanyaan */}
       {showAskModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-3xl p-5 w-full max-w-md space-y-3">
@@ -3606,7 +3810,6 @@ export default function App() {
         </div>
       )}
 
-      {/* Modal Masuk / Daftar Akun */}
       {showAuthModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-3xl p-5 w-full max-w-md space-y-3">
@@ -3649,7 +3852,6 @@ export default function App() {
         </div>
       )}
 
-      {/* Bottom Navigation */}
       <nav className="fixed bottom-0 inset-x-0 bg-white/95 border-t border-rose-200/80 z-30">
         <div className={`w-full mx-auto grid grid-cols-4 py-1.5 ${isDesktopMode ? 'max-w-3xl' : 'max-w-md'}`}>
           {navItems.map((item) => {
