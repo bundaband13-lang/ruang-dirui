@@ -530,15 +530,20 @@ const INITIAL_TRAININGS = [
 ];
 
 const DIRUI_DRIVE_ENDPOINT =
-  'https://script.google.com/macros/s/AKfycbxh_KBf8aY_ivx6EgRhi-Nk1p1vawIVX9nsVptmpfoSf8KtG506fmmMDKk9Z_r2fXlb/exec';
-const DIRUI_DRIVE_FOLDER_ID = '1K8S-C-UR_lvh8OA4-A-Uh9UwaJkIpSdM';
+  'https://script.google.com/macros/s/AKfycbwq2AeOXV8wXB-7YtzocaWSlaPSPIrgEDfZprg8ESiUQVUzzW8Z88PUoxnAqIClC_O3/exec';
+const DIRUI_DRIVE_FOLDER_ID = '1KIUD_OmR5MEsfcK70PqD4dyMsBB65jPi';
+const DIRUI_DRIVE_FOLDERS_BY_MENU = {
+  'Master Product': '1KIUD_OmR5MEsfcK70PqD4dyMsBB65jPi',
+  'Modul Presentasi': '1YXhimybom0nSTI9159C1QRY3ymXcWeyp'
+};
 
-async function loadDiruiDriveItems(folderId = DIRUI_DRIVE_FOLDER_ID, q = '') {
+async function loadDiruiDriveItems(folderId = '', q = '') {
   const params = new URLSearchParams();
   if (folderId) params.set('folderId', folderId);
   if (q && q.trim()) params.set('q', q.trim());
 
-  const url = `${DIRUI_DRIVE_ENDPOINT}?${params.toString()}`;
+  const queryStr = params.toString();
+  const url = queryStr ? `${DIRUI_DRIVE_ENDPOINT}?${queryStr}` : DIRUI_DRIVE_ENDPOINT;
   const res = await fetch(url);
   const data = await res.json();
 
@@ -988,7 +993,7 @@ export default function App() {
   const syncDiruiDrive = async (keyword = '') => {
     setDriveSyncing(true);
     try {
-      const list = await loadDiruiDriveItems(DIRUI_DRIVE_FOLDER_ID, keyword);
+      const list = await loadDiruiDriveItems('', keyword);
       setDriveItems(list);
     } catch (err) {
       console.error('Drive sync error:', err);
@@ -2679,61 +2684,69 @@ export default function App() {
                     ))}
                   </div>
 
-                  <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50/40 p-4 space-y-3 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <h4 className="font-extrabold text-sm text-slate-900">
-                          File Google Drive ({driveItems.length})
-                        </h4>
-                        <p className="text-[11px] text-slate-500">
-                          Sinkron langsung dari folder Drive untuk PPTX, PDF, dan video ukuran besar.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => syncDiruiDrive(searchQuery)}
-                        disabled={driveSyncing}
-                        className="px-3.5 py-2 rounded-xl bg-[#c8102e] text-white font-bold disabled:opacity-60"
-                      >
-                        {driveSyncing ? 'Sync...' : 'Sync Drive'}
-                      </button>
-                    </div>
-
-                    <div className="divide-y divide-rose-100 bg-white rounded-2xl border border-rose-200 px-3">
-                      {driveItems.length === 0 ? (
-                        <p className="py-4 text-center text-slate-500">
-                          Belum ada file yang dimuat atau klik <strong>Sync Drive</strong>.
-                        </p>
-                      ) : (
-                        driveItems.map((item) => (
-                          <div
-                            key={item.id}
-                            className="flex flex-wrap items-center justify-between gap-2 py-2.5"
-                          >
-                            <span className="font-bold text-slate-800 break-all">{item.name}</span>
-                            <div className="flex items-center gap-2 shrink-0">
-                              <a
-                                href={item.previewUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="px-3 py-1 rounded-lg border border-rose-200 text-slate-700 font-bold"
-                              >
-                                Preview
-                              </a>
-                              <a
-                                href={item.downloadUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold"
-                              >
-                                Download
-                              </a>
-                            </div>
+                  {(activeModuleMenu === 'Master Product' || activeModuleMenu === 'Modul Presentasi') && (() => {
+                    const visibleDriveItems = driveItems.filter((item) => {
+                      const itemMenu = item.menu || 'Master Product';
+                      return itemMenu === activeModuleMenu;
+                    });
+                    return (
+                      <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50/40 p-4 space-y-3 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <h4 className="font-extrabold text-sm text-slate-900">
+                              File Google Drive — {activeModuleMenu} ({visibleDriveItems.length})
+                            </h4>
+                            <p className="text-[11px] text-slate-500">
+                              Sinkron langsung dari folder Drive khusus {activeModuleMenu}.
+                            </p>
                           </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
+                          <button
+                            type="button"
+                            onClick={() => syncDiruiDrive(searchQuery)}
+                            disabled={driveSyncing}
+                            className="px-3.5 py-2 rounded-xl bg-[#c8102e] text-white font-bold disabled:opacity-60"
+                          >
+                            {driveSyncing ? 'Sync...' : 'Sync Drive'}
+                          </button>
+                        </div>
+
+                        <div className="divide-y divide-rose-100 bg-white rounded-2xl border border-rose-200 px-3">
+                          {visibleDriveItems.length === 0 ? (
+                            <p className="py-4 text-center text-slate-500">
+                              Belum ada file untuk {activeModuleMenu} atau klik <strong>Sync Drive</strong>.
+                            </p>
+                          ) : (
+                            visibleDriveItems.map((item) => (
+                              <div
+                                key={item.id}
+                                className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+                              >
+                                <span className="font-bold text-slate-800 break-all">{item.name}</span>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <a
+                                    href={item.previewUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-3 py-1 rounded-lg border border-rose-200 text-slate-700 font-bold"
+                                  >
+                                    Preview
+                                  </a>
+                                  <a
+                                    href={item.downloadUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold"
+                                  >
+                                    Download
+                                  </a>
+                                </div>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
           </section>
