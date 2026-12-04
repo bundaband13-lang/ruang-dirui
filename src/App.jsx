@@ -131,7 +131,7 @@ const INITIAL_QUIZ_SESSIONS = [
     toolType: 'Urinalysis',
     instrument: 'FUS-3000P',
     passingScore: 80,
-    durationMinutes: 15,
+    durationMinutes: 20,
     questions: [
       {
         id: 'q-fus-1',
@@ -142,7 +142,8 @@ const INITIAL_QUIZ_SESSIONS = [
           'Menonaktifkan auto-focus secara permanen',
           'Menambah volume sampel urin menjadi 10 mL'
         ],
-        correctIndex: 1
+        correctIndex: 1,
+        explanation: 'Peringatan E-312 umumnya dipicu gelembung udara di flow cell setelah penggantian botol Sheath Fluid. Memastikan konektor selang rapat, menjalankan Debubble, dan memverifikasi Focus Calibration + kontrol menyelesaikan akar masalah tanpa membongkar mainboard.'
       },
       {
         id: 'q-fus-2',
@@ -153,7 +154,8 @@ const INITIAL_QUIZ_SESSIONS = [
           'Untuk menghapus histori kalibrasi lama',
           'Agar throughput alat menjadi 2x lipat'
         ],
-        correctIndex: 1
+        correctIndex: 1,
+        explanation: 'Setiap nomor lot reagen/kontrol memiliki rentang target assay spesifik pada kit insert. Menggunakan target lot lama berisiko menimbulkan false flag QC atau salah penilaian kelayakan alat.'
       }
     ]
   },
@@ -164,7 +166,7 @@ const INITIAL_QUIZ_SESSIONS = [
     toolType: 'Hematology',
     instrument: 'BF-6900',
     passingScore: 80,
-    durationMinutes: 15,
+    durationMinutes: 20,
     questions: [
       {
         id: 'q-hem-1',
@@ -175,7 +177,8 @@ const INITIAL_QUIZ_SESSIONS = [
           'Mengubah bahasa sistem menjadi acak',
           'Melepas sensor level cairan'
         ],
-        correctIndex: 0
+        correctIndex: 0,
+        explanation: 'Stabilitas sistem fluidik dan nilai background yang bersih (WBC, RBC, HGB, PLT dalam batas toleransi) merupakan prasyarat wajib agar faktor kalibrasi dan pembacaan QC akurat.'
       }
     ]
   }
@@ -1178,20 +1181,34 @@ export default function App() {
   const [activeQuizId, setActiveQuizId] = useState(() => INITIAL_QUIZ_SESSIONS[0]?.id || '');
   const [quizAnswers, setQuizAnswers] = useState({});
   const [lastQuizResultMsg, setLastQuizResultMsg] = useState('');
+  const [lastQuizReview, setLastQuizReview] = useState(null);
   const [earnedCertificate, setEarnedCertificate] = useState(null);
+
+  const [draftSessionQuestions, setDraftSessionQuestions] = useState([]);
   const [newQuizForm, setNewQuizForm] = useState({
     periodLabel: 'Periode Des 2026',
     title: '',
     toolType: 'Urinalysis',
     instrument: 'FUS-3000P',
     passingScore: 80,
-    durationMinutes: 15,
+    durationMinutes: 20,
     questionText: '',
     opt0: '',
     opt1: '',
     opt2: '',
     opt3: '',
-    correctIndex: 0
+    correctIndex: 0,
+    explanation: ''
+  });
+
+  const [appendQuestionForm, setAppendQuestionForm] = useState({
+    questionText: '',
+    opt0: '',
+    opt1: '',
+    opt2: '',
+    opt3: '',
+    correctIndex: 0,
+    explanation: ''
   });
 
   const [docForm, setDocForm] = useState({
@@ -1432,15 +1449,64 @@ export default function App() {
 
   const activeQuiz = quizSessions.find((qz) => qz.id === activeQuizId) || quizSessions[0] || null;
 
-  const handleAddQuizSession = async (e) => {
-    e.preventDefault();
+  const handleStageQuestionToNewSession = () => {
     if (!requireAdmin()) return;
-    if (!newQuizForm.title.trim() || !newQuizForm.questionText.trim()) return;
-
+    if (!newQuizForm.questionText.trim()) return;
     const opts = [newQuizForm.opt0, newQuizForm.opt1, newQuizForm.opt2, newQuizForm.opt3]
       .map((s) => s.trim())
       .filter(Boolean);
     if (opts.length < 2) return;
+
+    const idx = Math.min(Number(newQuizForm.correctIndex) || 0, opts.length - 1);
+    const stagedQ = {
+      id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      question: newQuizForm.questionText.trim(),
+      options: opts,
+      correctIndex: idx,
+      explanation:
+        newQuizForm.explanation.trim() || `Jawaban benar adalah "${opts[idx]}".`
+    };
+
+    setDraftSessionQuestions((prev) => [...prev, stagedQ]);
+    setNewQuizForm((prev) => ({
+      ...prev,
+      questionText: '',
+      opt0: '',
+      opt1: '',
+      opt2: '',
+      opt3: '',
+      correctIndex: 0,
+      explanation: ''
+    }));
+  };
+
+  const handleAddQuizSession = async (e) => {
+    e.preventDefault();
+    if (!requireAdmin()) return;
+    if (!newQuizForm.title.trim()) return;
+
+    const compiledQuestions = [...draftSessionQuestions];
+    if (newQuizForm.questionText.trim()) {
+      const opts = [newQuizForm.opt0, newQuizForm.opt1, newQuizForm.opt2, newQuizForm.opt3]
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (opts.length >= 2) {
+        const idx = Math.min(Number(newQuizForm.correctIndex) || 0, opts.length - 1);
+        compiledQuestions.push({
+          id: `q-${Date.now()}`,
+          question: newQuizForm.questionText.trim(),
+          options: opts,
+          correctIndex: idx,
+          explanation:
+            newQuizForm.explanation.trim() || `Jawaban benar adalah "${opts[idx]}".`
+        });
+      }
+    }
+
+    if (compiledQuestions.length === 0) {
+      setLastQuizResultMsg('Tambahkan minimal 1 pertanyaan terlebih dahulu sebelum menyimpan sesi.');
+      return;
+    }
 
     const sessionObj = {
       id: `quiz-${Date.now()}`,
@@ -1449,22 +1515,19 @@ export default function App() {
       toolType: newQuizForm.toolType,
       instrument: newQuizForm.instrument.trim() || 'DIRUI',
       passingScore: Math.max(1, Math.min(100, Number(newQuizForm.passingScore) || 80)),
-      durationMinutes: Math.max(1, Number(newQuizForm.durationMinutes) || 15),
-      questions: [
-        {
-          id: `q-${Date.now()}`,
-          question: newQuizForm.questionText.trim(),
-          options: opts,
-          correctIndex: Math.min(Number(newQuizForm.correctIndex) || 0, opts.length - 1)
-        }
-      ]
+      durationMinutes: Math.max(1, Number(newQuizForm.durationMinutes) || 20),
+      questions: compiledQuestions
     };
 
     setQuizSessions((prev) => [sessionObj, ...prev]);
     setActiveQuizId(sessionObj.id);
     setQuizAnswers({});
-    setLastQuizResultMsg(`Sesi quiz "${sessionObj.title}" berhasil dibuat.`);
-    recordAdminActivity(`Membuat sesi quiz: ${sessionObj.title}`);
+    setLastQuizReview(null);
+    setDraftSessionQuestions([]);
+    setLastQuizResultMsg(
+      `Sesi quiz "${sessionObj.title}" berhasil dibuat dengan ${compiledQuestions.length} soal.`
+    );
+    recordAdminActivity(`Membuat sesi quiz: ${sessionObj.title} (${compiledQuestions.length} soal)`);
     setNewQuizForm((prev) => ({
       ...prev,
       title: '',
@@ -1473,10 +1536,78 @@ export default function App() {
       opt1: '',
       opt2: '',
       opt3: '',
-      correctIndex: 0
+      correctIndex: 0,
+      explanation: ''
     }));
 
     setDoc(doc(db, 'portal_quiz_sessions', sessionObj.id), sessionObj).catch(() => {});
+  };
+
+  const handleAppendQuestionToActiveQuiz = async (e) => {
+    e.preventDefault();
+    if (!requireAdmin() || !activeQuiz) return;
+    if (!appendQuestionForm.questionText.trim()) return;
+
+    const opts = [
+      appendQuestionForm.opt0,
+      appendQuestionForm.opt1,
+      appendQuestionForm.opt2,
+      appendQuestionForm.opt3
+    ]
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (opts.length < 2) return;
+
+    const idx = Math.min(Number(appendQuestionForm.correctIndex) || 0, opts.length - 1);
+    const addedQ = {
+      id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      question: appendQuestionForm.questionText.trim(),
+      options: opts,
+      correctIndex: idx,
+      explanation:
+        appendQuestionForm.explanation.trim() || `Jawaban benar adalah "${opts[idx]}".`
+    };
+
+    const updatedSession = {
+      ...activeQuiz,
+      questions: [...(activeQuiz.questions || []), addedQ]
+    };
+
+    setQuizSessions((prev) =>
+      prev.map((qz) => (qz.id === activeQuiz.id ? updatedSession : qz))
+    );
+    setAppendQuestionForm({
+      questionText: '',
+      opt0: '',
+      opt1: '',
+      opt2: '',
+      opt3: '',
+      correctIndex: 0,
+      explanation: ''
+    });
+    setLastQuizResultMsg(
+      `Pertanyaan ke-${updatedSession.questions.length} berhasil ditambahkan ke "${activeQuiz.title}".`
+    );
+    recordAdminActivity(
+      `Menambah soal ke-${updatedSession.questions.length} pada quiz "${activeQuiz.title}"`
+    );
+
+    setDoc(doc(db, 'portal_quiz_sessions', updatedSession.id), updatedSession, {
+      merge: true
+    }).catch(() => {});
+  };
+
+  const handleDeleteQuestionFromActiveQuiz = async (questionId) => {
+    if (!requireAdmin() || !activeQuiz) return;
+    const remaining = (activeQuiz.questions || []).filter((qItem) => qItem.id !== questionId);
+    if (remaining.length === 0) return;
+    const updatedSession = { ...activeQuiz, questions: remaining };
+    setQuizSessions((prev) =>
+      prev.map((qz) => (qz.id === activeQuiz.id ? updatedSession : qz))
+    );
+    setDoc(doc(db, 'portal_quiz_sessions', updatedSession.id), updatedSession, {
+      merge: true
+    }).catch(() => {});
   };
 
   const handleSubmitQuiz = async (e) => {
@@ -1485,10 +1616,25 @@ export default function App() {
 
     const totalQ = activeQuiz.questions.length;
     let correctCount = 0;
-    activeQuiz.questions.forEach((qItem) => {
-      if (Number(quizAnswers[qItem.id]) === Number(qItem.correctIndex)) {
-        correctCount += 1;
-      }
+    const reviewItems = activeQuiz.questions.map((qItem, idx) => {
+      const selectedIdx =
+        quizAnswers[qItem.id] !== undefined ? Number(quizAnswers[qItem.id]) : -1;
+      const isCorrect = selectedIdx === Number(qItem.correctIndex);
+      if (isCorrect) correctCount += 1;
+      return {
+        number: idx + 1,
+        id: qItem.id,
+        question: qItem.question,
+        selectedText:
+          selectedIdx >= 0 && qItem.options?.[selectedIdx]
+            ? qItem.options[selectedIdx]
+            : 'Tidak dijawab',
+        correctText: qItem.options?.[qItem.correctIndex] || '-',
+        isCorrect,
+        explanation:
+          qItem.explanation ||
+          `Jawaban yang tepat adalah "${qItem.options?.[qItem.correctIndex] || '-'}".`
+      };
     });
 
     const score = Math.round((correctCount / totalQ) * 100);
@@ -1542,6 +1688,15 @@ export default function App() {
       submittedAt: new Date().toISOString()
     };
 
+    setLastQuizReview({
+      quizTitle: activeQuiz.title,
+      score,
+      passingGrade,
+      correctCount,
+      totalQ,
+      passed,
+      items: reviewItems
+    });
     setQuizAttempts((prev) => [attemptRecord, ...prev]);
     recordAdminActivity(`Quiz "${activeQuiz.title}" skor ${score}%`);
     setDoc(doc(db, 'portal_quiz_attempts', attemptRecord.id), attemptRecord).catch(() => {});
@@ -1551,7 +1706,7 @@ export default function App() {
       setEarnedCertificate(certData);
     } else {
       setLastQuizResultMsg(
-        `Skor Anda ${score}% (batas lulus ${passingGrade}%). Silakan pelajari materi lalu coba kembali.`
+        `Skor Anda ${score}% (batas lulus ${passingGrade}%). Pelajari pembahasan detail di bawah lalu coba kembali.`
       );
     }
   };
@@ -2553,6 +2708,7 @@ export default function App() {
     setNewsStatusMsg('');
     setErrorImportMsg('');
     setLastQuizResultMsg('');
+    setLastQuizReview(null);
     setDocForm({
       docCategory: menuLabel === 'Master Product' ? 'User Manual' : menuLabel,
       title: '',
@@ -3154,10 +3310,10 @@ export default function App() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-lg font-extrabold text-slate-900">
-                      Sesi Quiz Periodik &amp; Sertifikat Pelatihan
+                      Sesi Quiz Upgrade Knowledge &amp; Sertifikat
                     </h2>
                     <p className="text-xs text-slate-500">
-                      Nilai &amp; sertifikat bersifat privat antara peserta dengan Service Manager Dirui (Aziz Subarkah).
+                      Dilengkapi pembahasan teknis detail setiap jawaban setelah submit. Hasil privat antara peserta &amp; Service Manager Dirui (Aziz Subarkah).
                     </p>
                   </div>
                   <span className="px-3 py-1 rounded-full bg-rose-100 text-[#9e0b24] font-extrabold">
@@ -3182,6 +3338,7 @@ export default function App() {
                           setActiveQuizId(qz.id);
                           setQuizAnswers({});
                           setLastQuizResultMsg('');
+                          setLastQuizReview(null);
                         }}
                         className={`px-3.5 py-2 rounded-2xl font-bold border text-left transition ${
                           active
@@ -3189,7 +3346,9 @@ export default function App() {
                             : 'bg-white text-slate-700 border-rose-200 hover:bg-rose-50'
                         }`}
                       >
-                        <span className="block text-[10px] opacity-80">{qz.periodLabel} &bull; {qz.instrument}</span>
+                        <span className="block text-[10px] opacity-80">
+                          {qz.periodLabel} &bull; {qz.instrument} &bull; {qz.questions?.length || 0} Soal
+                        </span>
                         <span>{qz.title}</span>
                       </button>
                     );
@@ -3209,16 +3368,27 @@ export default function App() {
                         <h3 className="text-sm font-extrabold text-slate-900 mt-1">{activeQuiz.title}</h3>
                       </div>
                       <span className="text-[11px] font-bold text-slate-600">
-                        Batas Lulus: <strong>{activeQuiz.passingScore || 80}%</strong> &bull; {activeQuiz.questions?.length || 0} Soal
+                        Batas Lulus: <strong>{activeQuiz.passingScore || 80}%</strong> &bull; Total: <strong>{activeQuiz.questions?.length || 0} Soal</strong>
                       </span>
                     </div>
 
                     <div className="space-y-4">
                       {(activeQuiz.questions || []).map((qItem, qIdx) => (
                         <div key={qItem.id} className="p-3.5 rounded-2xl bg-white border border-rose-100 space-y-2">
-                          <p className="font-extrabold text-slate-900">
-                            {qIdx + 1}. {qItem.question}
-                          </p>
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="font-extrabold text-slate-900">
+                              {qIdx + 1}. {qItem.question}
+                            </p>
+                            {isAdmin && (activeQuiz.questions?.length || 0) > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteQuestionFromActiveQuiz(qItem.id)}
+                                className="px-2 py-0.5 rounded bg-rose-50 text-[#c8102e] text-[10px] font-bold shrink-0"
+                              >
+                                Hapus Soal
+                              </button>
+                            )}
+                          </div>
                           <div className="space-y-1.5">
                             {(qItem.options || []).map((optText, optIdx) => {
                               const checked = Number(quizAnswers[qItem.id]) === optIdx;
@@ -3253,8 +3423,137 @@ export default function App() {
                       type="submit"
                       className="px-5 py-2.5 rounded-xl bg-[#c8102e] hover:bg-[#a80c25] text-white font-extrabold"
                     >
-                      Kirim Jawaban &amp; Cek Sertifikat
+                      Kirim Jawaban &amp; Lihat Pembahasan
                     </button>
+                  </form>
+                )}
+
+                {lastQuizReview && (
+                  <div className="p-4 rounded-2xl border-2 border-rose-200 bg-white space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-rose-100">
+                      <div>
+                        <span className="text-[10px] font-extrabold uppercase text-[#9e0b24]">
+                          Upgrade Knowledge — Pembahasan Jawaban
+                        </span>
+                        <h4 className="text-sm font-extrabold text-slate-900">
+                          {lastQuizReview.quizTitle}
+                        </h4>
+                      </div>
+                      <span
+                        className={`px-3 py-1 rounded-full font-extrabold ${
+                          lastQuizReview.passed
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        Skor {lastQuizReview.score}% ({lastQuizReview.correctCount}/{lastQuizReview.totalQ} Benar)
+                      </span>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {lastQuizReview.items.map((rev) => (
+                        <div
+                          key={rev.id}
+                          className={`p-3 rounded-2xl border space-y-1.5 ${
+                            rev.isCorrect
+                              ? 'bg-emerald-50/50 border-emerald-200'
+                              : 'bg-rose-50/50 border-rose-200'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-extrabold text-slate-900">
+                              Soal #{rev.number}: {rev.question}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded text-[10px] font-extrabold shrink-0 ${
+                                rev.isCorrect
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'bg-[#c8102e] text-white'
+                              }`}
+                            >
+                              {rev.isCorrect ? 'BENAR' : 'PERLU REVIEW'}
+                            </span>
+                          </div>
+                          <p className="text-slate-700">
+                            <strong>Jawaban Anda:</strong> {rev.selectedText}
+                          </p>
+                          {!rev.isCorrect && (
+                            <p className="text-emerald-800">
+                              <strong>Jawaban Tepat:</strong> {rev.correctText}
+                            </p>
+                          )}
+                          <div className="p-2.5 rounded-xl bg-white border border-slate-200/80 text-slate-700 leading-relaxed">
+                            <strong className="text-[#9e0b24]">Penjelasan Teknis:</strong>{' '}
+                            {rev.explanation}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {isAdmin && activeQuiz && (
+                  <form
+                    onSubmit={handleAppendQuestionToActiveQuiz}
+                    className="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-extrabold text-slate-900">
+                        + Tambah Pertanyaan ke Sesi Aktif: &ldquo;{activeQuiz.title}&rdquo;
+                      </p>
+                      <span className="px-2.5 py-0.5 rounded-full bg-white border border-emerald-200 text-emerald-800 font-extrabold text-[11px]">
+                        Saat ini: {activeQuiz.questions?.length || 0} / 10+ Soal
+                      </span>
+                    </div>
+                    <input
+                      type="text"
+                      required
+                      placeholder={`Pertanyaan ke-${(activeQuiz.questions?.length || 0) + 1}...`}
+                      value={appendQuestionForm.questionText}
+                      onChange={(e) =>
+                        setAppendQuestionForm({ ...appendQuestionForm, questionText: e.target.value })
+                      }
+                      className="w-full px-3 py-2 rounded-xl border bg-white"
+                    />
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                      <input type="text" required placeholder="Pilihan A" value={appendQuestionForm.opt0} onChange={(e) => setAppendQuestionForm({ ...appendQuestionForm, opt0: e.target.value })} className="px-3 py-2 rounded-xl border bg-white" />
+                      <input type="text" required placeholder="Pilihan B" value={appendQuestionForm.opt1} onChange={(e) => setAppendQuestionForm({ ...appendQuestionForm, opt1: e.target.value })} className="px-3 py-2 rounded-xl border bg-white" />
+                      <input type="text" placeholder="Pilihan C" value={appendQuestionForm.opt2} onChange={(e) => setAppendQuestionForm({ ...appendQuestionForm, opt2: e.target.value })} className="px-3 py-2 rounded-xl border bg-white" />
+                      <input type="text" placeholder="Pilihan D" value={appendQuestionForm.opt3} onChange={(e) => setAppendQuestionForm({ ...appendQuestionForm, opt3: e.target.value })} className="px-3 py-2 rounded-xl border bg-white" />
+                    </div>
+                    <textarea
+                      rows={2}
+                      required
+                      placeholder="Penjelasan / Pembahasan detail untuk upgrade knowledge setelah peserta menjawab..."
+                      value={appendQuestionForm.explanation}
+                      onChange={(e) =>
+                        setAppendQuestionForm({ ...appendQuestionForm, explanation: e.target.value })
+                      }
+                      className="w-full px-3 py-2 rounded-xl border bg-white"
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <select
+                        value={appendQuestionForm.correctIndex}
+                        onChange={(e) =>
+                          setAppendQuestionForm({
+                            ...appendQuestionForm,
+                            correctIndex: Number(e.target.value)
+                          })
+                        }
+                        className="px-3 py-2 rounded-xl border bg-white font-bold"
+                      >
+                        <option value={0}>Jawaban Benar: Pilihan A</option>
+                        <option value={1}>Jawaban Benar: Pilihan B</option>
+                        <option value={2}>Jawaban Benar: Pilihan C</option>
+                        <option value={3}>Jawaban Benar: Pilihan D</option>
+                      </select>
+                      <button
+                        type="submit"
+                        className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold"
+                      >
+                        + Tambahkan Pertanyaan ke Sesi Ini
+                      </button>
+                    </div>
                   </form>
                 )}
 
@@ -3263,9 +3562,15 @@ export default function App() {
                     onSubmit={handleAddQuizSession}
                     className="p-4 rounded-2xl border border-rose-200 bg-white space-y-3"
                   >
-                    <p className="font-extrabold text-slate-900">
-                      + Buat Sesi Quiz Periodik Baru (Khusus Admin — Aziz Subarkah)
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-extrabold text-slate-900">
+                        + Buat Sesi Quiz Periodik Baru (Multi-Soal 10+ — Aziz Subarkah)
+                      </p>
+                      <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-[#9e0b24] font-extrabold text-[11px]">
+                        Draf Terkumpul: {draftSessionQuestions.length} Soal
+                      </span>
+                    </div>
+
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
                       <input
                         type="text"
@@ -3309,20 +3614,51 @@ export default function App() {
                         className="px-3 py-2 rounded-xl border"
                       />
                     </div>
+
+                    {draftSessionQuestions.length > 0 && (
+                      <div className="p-3 rounded-xl bg-rose-50/60 border border-rose-100 space-y-1.5">
+                        <p className="font-extrabold text-[#9e0b24] text-[11px]">
+                          Daftar Soal dalam Sesi Baru ({draftSessionQuestions.length} Soal):
+                        </p>
+                        {draftSessionQuestions.map((dq, idx) => (
+                          <div key={dq.id} className="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-rose-100">
+                            <span className="truncate">
+                              <strong>{idx + 1}.</strong> {dq.question}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDraftSessionQuestions((prev) => prev.filter((x) => x.id !== dq.id))
+                              }
+                              className="text-[#c8102e] font-bold shrink-0"
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
                     <input
                       type="text"
-                      required
-                      placeholder="Pertanyaan Quiz..."
+                      placeholder={`Pertanyaan ke-${draftSessionQuestions.length + 1}...`}
                       value={newQuizForm.questionText}
                       onChange={(e) => setNewQuizForm({ ...newQuizForm, questionText: e.target.value })}
                       className="w-full px-3 py-2 rounded-xl border"
                     />
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                      <input type="text" required placeholder="Pilihan A" value={newQuizForm.opt0} onChange={(e) => setNewQuizForm({ ...newQuizForm, opt0: e.target.value })} className="px-3 py-2 rounded-xl border" />
-                      <input type="text" required placeholder="Pilihan B" value={newQuizForm.opt1} onChange={(e) => setNewQuizForm({ ...newQuizForm, opt1: e.target.value })} className="px-3 py-2 rounded-xl border" />
+                      <input type="text" placeholder="Pilihan A" value={newQuizForm.opt0} onChange={(e) => setNewQuizForm({ ...newQuizForm, opt0: e.target.value })} className="px-3 py-2 rounded-xl border" />
+                      <input type="text" placeholder="Pilihan B" value={newQuizForm.opt1} onChange={(e) => setNewQuizForm({ ...newQuizForm, opt1: e.target.value })} className="px-3 py-2 rounded-xl border" />
                       <input type="text" placeholder="Pilihan C (opsional)" value={newQuizForm.opt2} onChange={(e) => setNewQuizForm({ ...newQuizForm, opt2: e.target.value })} className="px-3 py-2 rounded-xl border" />
                       <input type="text" placeholder="Pilihan D (opsional)" value={newQuizForm.opt3} onChange={(e) => setNewQuizForm({ ...newQuizForm, opt3: e.target.value })} className="px-3 py-2 rounded-xl border" />
                     </div>
+                    <textarea
+                      rows={2}
+                      placeholder="Penjelasan / Pembahasan detail untuk soal ini..."
+                      value={newQuizForm.explanation}
+                      onChange={(e) => setNewQuizForm({ ...newQuizForm, explanation: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border"
+                    />
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <select
                         value={newQuizForm.correctIndex}
@@ -3334,9 +3670,18 @@ export default function App() {
                         <option value={2}>Jawaban Benar: Pilihan C</option>
                         <option value={3}>Jawaban Benar: Pilihan D</option>
                       </select>
-                      <button type="submit" className="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-bold">
-                        Simpan Sesi Quiz
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleStageQuestionToNewSession}
+                          className="px-3.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-[#9e0b24] font-bold"
+                        >
+                          + Tambah ke Daftar Soal ({draftSessionQuestions.length})
+                        </button>
+                        <button type="submit" className="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-bold">
+                          Simpan Sesi Quiz
+                        </button>
+                      </div>
                     </div>
                   </form>
                 )}
