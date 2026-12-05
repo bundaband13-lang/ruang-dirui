@@ -35,6 +35,7 @@ const LOCAL_MODELS_BY_TYPE_KEY = 'dirui_assistant_models_by_type_v1';
 const LOCAL_TOOLS_KEY = 'dirui_assistant_marketplace_tools_v1';
 const LOCAL_TRAININGS_KEY = 'dirui_assistant_training_schedules_v1';
 const LOCAL_NEWS_CARDS_KEY = 'dirui_assistant_news_cards_v1';
+const LOCAL_CLINICAL_ARTICLES_KEY = 'dirui_assistant_clinical_articles_v1';
 const LOCAL_QUIZ_SESSIONS_KEY = 'dirui_assistant_quiz_sessions_v1';
 const LOCAL_QUIZ_ATTEMPTS_KEY = 'dirui_assistant_quiz_attempts_v1';
 const LOCAL_ERROR_CODES_KEY = 'dirui_assistant_error_codes_v1';
@@ -293,6 +294,23 @@ const DEFAULT_REAGENT_IMG =
       <text x="160" y="165" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="12" fill="#be123c">ORIGINAL DIRUI</text>
     </svg>`
   );
+
+const INITIAL_CLINICAL_ARTICLES = [
+  {
+    id: 'clin-1',
+    sourceUrl: 'https://en.dirui.com.cn/',
+    title: 'Interpretasi Parameter Hematologi & Scattergram Klinis pada Rutinitas Laboratorium',
+    excerpt: 'Panduan ringkas membaca flag sel darah, parameter lanjutan, dan korelasi klinis hasil analyzer.',
+    imageUrl: DEFAULT_TOOL_IMG,
+    dayBadge: '05',
+    monthYearBadge: '2026.12',
+    category: 'clinical_article',
+    source: 'DIRUI Clinical Insights',
+    views: 0,
+    published: true,
+    createdAt: '2026-12-05T08:00:00.000Z'
+  }
+];
 
 const INDONESIA_REGIONS = [
   'Aceh - Banda Aceh',
@@ -1160,6 +1178,27 @@ export default function App() {
   });
   const [savingNews, setSavingNews] = useState(false);
 
+  const [clinicalArticles, setClinicalArticles] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LOCAL_CLINICAL_ARTICLES_KEY) || '[]');
+      return Array.isArray(saved) && saved.length ? saved : INITIAL_CLINICAL_ARTICLES;
+    } catch {
+      return INITIAL_CLINICAL_ARTICLES;
+    }
+  });
+  const [cloudClinicalArticles, setCloudClinicalArticles] = useState([]);
+  const [clinicalStatusMsg, setClinicalStatusMsg] = useState('');
+  const [savingClinical, setSavingClinical] = useState(false);
+  const [clinicalForm, setClinicalForm] = useState({
+    sourceUrl: '',
+    title: '',
+    excerpt: '',
+    imageUrl: '',
+    dayBadge: '',
+    monthYearBadge: '',
+    category: 'clinical_article'
+  });
+
   const [quizSessions, setQuizSessions] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(LOCAL_QUIZ_SESSIONS_KEY) || '[]');
@@ -1341,20 +1380,8 @@ export default function App() {
   }, [diruiNewsList]);
 
   useEffect(() => {
-    try { localStorage.setItem(LOCAL_QUIZ_SESSIONS_KEY, JSON.stringify(quizSessions)); } catch {}
-  }, [quizSessions]);
-
-  useEffect(() => {
-    try { localStorage.setItem(LOCAL_QUIZ_ATTEMPTS_KEY, JSON.stringify(quizAttempts)); } catch {}
-  }, [quizAttempts]);
-
-  useEffect(() => {
-    try { localStorage.setItem(LOCAL_ERROR_CODES_KEY, JSON.stringify(errorCodes)); } catch {}
-  }, [errorCodes]);
-
-  useEffect(() => {
-    try { localStorage.setItem(LOCAL_ACTIVITY_LOGS_KEY, JSON.stringify(activityLogs)); } catch {}
-  }, [activityLogs]);
+    try { localStorage.setItem(LOCAL_CLINICAL_ARTICLES_KEY, JSON.stringify(clinicalArticles)); } catch {}
+  }, [clinicalArticles]);
 
   useEffect(() => {
     try {
@@ -1366,6 +1393,23 @@ export default function App() {
         },
         (err) => {
           console.warn('Firestore dirui_news listener:', err?.message || err);
+        }
+      );
+    } catch {
+      return () => {};
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      const qClin = query(collection(db, 'clinical_articles'), orderBy('createdAt', 'desc'));
+      return onSnapshot(
+        qClin,
+        (snap) => {
+          setCloudClinicalArticles(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        },
+        (err) => {
+          console.warn('Firestore clinical_articles listener:', err?.message || err);
         }
       );
     } catch {
@@ -1385,6 +1429,18 @@ export default function App() {
     );
   }, [cloudNewsList, diruiNewsList]);
 
+  const mergedClinicalArticles = React.useMemo(() => {
+    const byKey = new Map();
+    [...cloudClinicalArticles, ...clinicalArticles].forEach((item) => {
+      const key = item.id || item.sourceUrl || item.title;
+      if (!key) return;
+      if (!byKey.has(key)) byKey.set(key, item);
+    });
+    return Array.from(byKey.values()).sort((a, b) =>
+      String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
+    );
+  }, [cloudClinicalArticles, clinicalArticles]);
+
   const handleSaveDiruiNewsCard = async (e) => {
     e.preventDefault();
     if (!requireAdmin()) return;
@@ -1400,7 +1456,7 @@ export default function App() {
       title: newsForm.title.trim(),
       excerpt: newsForm.excerpt.trim(),
       imageUrl: newsForm.imageUrl.trim() || DEFAULT_TOOL_IMG,
-      dayBadge: newsForm.dayBadge.trim() || '04',
+      dayBadge: newsForm.dayBadge.trim() || '05',
       monthYearBadge: newsForm.monthYearBadge.trim() || '2026.12',
       category: newsForm.category.trim() || 'news_en',
       source: 'DIRUI INDUSTRIAL CO.,LTD.',
@@ -1434,6 +1490,72 @@ export default function App() {
       setSavingNews(false);
     }
   };
+
+  const handleSaveClinicalArticle = async (e) => {
+    e.preventDefault();
+    if (!requireAdmin()) return;
+    setClinicalStatusMsg('');
+    if (!clinicalForm.sourceUrl.trim() || !clinicalForm.title.trim()) {
+      setClinicalStatusMsg('Link Artikel dan Judul Artikel wajib diisi.');
+      return;
+    }
+
+    setSavingClinical(true);
+    const newItem = {
+      sourceUrl: clinicalForm.sourceUrl.trim(),
+      title: clinicalForm.title.trim(),
+      excerpt: clinicalForm.excerpt.trim(),
+      imageUrl: clinicalForm.imageUrl.trim() || DEFAULT_TOOL_IMG,
+      dayBadge: clinicalForm.dayBadge.trim() || '05',
+      monthYearBadge: clinicalForm.monthYearBadge.trim() || '2026.12',
+      category: clinicalForm.category.trim() || 'clinical_article',
+      source: 'DIRUI Clinical Insights',
+      views: 0,
+      published: true,
+      createdAt: new Date().toISOString()
+    };
+
+    try {
+      const docRef = await addDoc(collection(db, 'clinical_articles'), newItem);
+      const savedWithId = { id: docRef.id, ...newItem };
+      setClinicalArticles((prev) => [savedWithId, ...prev]);
+      recordAdminActivity(`Menambah artikel klinis: ${newItem.title}`);
+      setClinicalStatusMsg('Artikel klinis berhasil disimpan ke Firestore.');
+    } catch (err) {
+      const localItem = { id: `local-clin-${Date.now()}`, ...newItem };
+      setClinicalArticles((prev) => [localItem, ...prev]);
+      setClinicalStatusMsg(
+        `Tersimpan lokal di browser (${err?.code || err?.message || 'cek Firestore Rules'}).`
+      );
+    } finally {
+      setClinicalForm({
+        sourceUrl: '',
+        title: '',
+        excerpt: '',
+        imageUrl: '',
+        dayBadge: '',
+        monthYearBadge: '',
+        category: 'clinical_article'
+      });
+      setSavingClinical(false);
+    }
+  };
+
+  useEffect(() => {
+    try { localStorage.setItem(LOCAL_QUIZ_SESSIONS_KEY, JSON.stringify(quizSessions)); } catch {}
+  }, [quizSessions]);
+
+  useEffect(() => {
+    try { localStorage.setItem(LOCAL_QUIZ_ATTEMPTS_KEY, JSON.stringify(quizAttempts)); } catch {}
+  }, [quizAttempts]);
+
+  useEffect(() => {
+    try { localStorage.setItem(LOCAL_ERROR_CODES_KEY, JSON.stringify(errorCodes)); } catch {}
+  }, [errorCodes]);
+
+  useEffect(() => {
+    try { localStorage.setItem(LOCAL_ACTIVITY_LOGS_KEY, JSON.stringify(activityLogs)); } catch {}
+  }, [activityLogs]);
 
   useEffect(() => {
     try { localStorage.setItem(LOCAL_MODELS_BY_TYPE_KEY, JSON.stringify(modelsByType)); } catch {}
@@ -2686,6 +2808,7 @@ export default function App() {
       ivdSpecs,
       moduleDocs,
       diruiNewsList: mergedDiruiNewsList,
+      clinicalArticles: mergedClinicalArticles,
       qcCalRecords,
       videoGuides,
       trainingSchedules,
@@ -2706,6 +2829,7 @@ export default function App() {
     setActiveModuleMenu(menuLabel);
     setUploadStatusMsg('');
     setNewsStatusMsg('');
+    setClinicalStatusMsg('');
     setErrorImportMsg('');
     setLastQuizResultMsg('');
     setLastQuizReview(null);
@@ -2827,6 +2951,14 @@ export default function App() {
   });
 
   const filteredDiruiNews = mergedDiruiNewsList.filter(
+    (item) =>
+      !q ||
+      item.title?.toLowerCase().includes(q) ||
+      item.excerpt?.toLowerCase().includes(q) ||
+      item.sourceUrl?.toLowerCase().includes(q)
+  );
+
+  const filteredClinicalArticles = mergedClinicalArticles.filter(
     (item) =>
       !q ||
       item.title?.toLowerCase().includes(q) ||
@@ -3021,6 +3153,8 @@ export default function App() {
                     ? trainingSchedules.length
                     : tile.label === 'Update Berita DIRUI'
                     ? mergedDiruiNewsList.length
+                    : tile.label === 'Artikel Klinis'
+                    ? mergedClinicalArticles.length
                     : tile.label === 'Quiz & Sertifikat'
                     ? quizSessions.length
                     : moduleDocs.filter((m) => m.menu === tile.label).length;
@@ -3063,7 +3197,9 @@ export default function App() {
               <span className="text-xs font-extrabold uppercase text-[#9e0b24]">{activeModuleMenu}</span>
             </div>
 
-            {activeModuleMenu !== 'Update Berita DIRUI' && activeModuleMenu !== 'Quiz & Sertifikat' && (
+            {activeModuleMenu !== 'Update Berita DIRUI' &&
+              activeModuleMenu !== 'Artikel Klinis' &&
+              activeModuleMenu !== 'Quiz & Sertifikat' && (
               <div className="p-4 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-3 text-xs">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
@@ -3788,7 +3924,7 @@ export default function App() {
                           <input
                             type="text"
                             maxLength={2}
-                            placeholder="04"
+                            placeholder="05"
                             value={newsForm.dayBadge}
                             onChange={(e) => setNewsForm({ ...newsForm, dayBadge: e.target.value })}
                             className="w-full px-3 py-2 rounded-xl border bg-white"
@@ -3856,7 +3992,7 @@ export default function App() {
                             className="w-full h-full object-cover"
                           />
                           <div className="absolute top-3 right-3 bg-orange-500 text-white rounded-lg px-2.5 py-1 text-center leading-tight shadow">
-                            <div className="text-base font-extrabold">{item.dayBadge || '04'}</div>
+                            <div className="text-base font-extrabold">{item.dayBadge || '05'}</div>
                             <div className="text-[10px] font-semibold">{item.monthYearBadge || '2026.12'}</div>
                           </div>
                         </div>
@@ -3893,6 +4029,180 @@ export default function App() {
 
                       <div className="px-4 py-2.5 border-t border-rose-100 flex items-center justify-between text-[11px] text-slate-400">
                         <span>{item.source || 'DIRUI INDUSTRIAL CO.,LTD.'}</span>
+                        <span>👁 {item.views ?? 0}</span>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {activeModuleMenu === 'Artikel Klinis' && (
+              <div className="space-y-5 text-xs">
+                <div>
+                  <h2 className="text-lg font-extrabold text-slate-900">Artikel Klinis</h2>
+                  <p className="text-xs text-slate-500">
+                    Input link artikel klinis &amp; tampilkan dalam format kartu yang bisa langsung dibuka.
+                  </p>
+                </div>
+
+                {isAdmin && (
+                  <form
+                    onSubmit={handleSaveClinicalArticle}
+                    className="p-4 rounded-2xl border border-rose-200 bg-rose-50/40 space-y-3"
+                  >
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
+                          Link Artikel (URL) *
+                        </label>
+                        <input
+                          type="url"
+                          required
+                          placeholder="https://..."
+                          value={clinicalForm.sourceUrl}
+                          onChange={(e) => setClinicalForm({ ...clinicalForm, sourceUrl: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
+                          Judul Artikel Klinis *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Judul artikel klinis..."
+                          value={clinicalForm.title}
+                          onChange={(e) => setClinicalForm({ ...clinicalForm, title: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
+                          URL Gambar Banner
+                        </label>
+                        <input
+                          type="url"
+                          placeholder="https://..."
+                          value={clinicalForm.imageUrl}
+                          onChange={(e) => setClinicalForm({ ...clinicalForm, imageUrl: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border bg-white"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
+                            Tanggal (Hari)
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={2}
+                            placeholder="05"
+                            value={clinicalForm.dayBadge}
+                            onChange={(e) => setClinicalForm({ ...clinicalForm, dayBadge: e.target.value })}
+                            className="w-full px-3 py-2 rounded-xl border bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
+                            Tahun.Bulan
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="2026.12"
+                            value={clinicalForm.monthYearBadge}
+                            onChange={(e) => setClinicalForm({ ...clinicalForm, monthYearBadge: e.target.value })}
+                            className="w-full px-3 py-2 rounded-xl border bg-white"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
+                        Ringkasan Singkat
+                      </label>
+                      <textarea
+                        rows={2}
+                        placeholder="Ringkasan singkat isi artikel klinis..."
+                        value={clinicalForm.excerpt}
+                        onChange={(e) => setClinicalForm({ ...clinicalForm, excerpt: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border bg-white"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      {clinicalStatusMsg ? (
+                        <p className="text-[11px] font-bold text-[#9e0b24]">{clinicalStatusMsg}</p>
+                      ) : (
+                        <span />
+                      )}
+                      <button
+                        type="submit"
+                        disabled={savingClinical}
+                        className="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-bold disabled:opacity-60"
+                      >
+                        {savingClinical ? 'Menyimpan...' : 'Simpan Artikel'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                <div className={`grid gap-5 ${isDesktopMode ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'}`}>
+                  {filteredClinicalArticles.map((item) => (
+                    <article
+                      key={item.id}
+                      onClick={() => {
+                        if (item.sourceUrl) window.open(item.sourceUrl, '_blank', 'noopener,noreferrer');
+                      }}
+                      className="cursor-pointer bg-white rounded-2xl border border-rose-200 shadow-sm hover:shadow-md transition overflow-hidden flex flex-col justify-between"
+                    >
+                      <div>
+                        <div className="relative h-52 bg-rose-50 overflow-hidden">
+                          <img
+                            src={item.imageUrl || DEFAULT_TOOL_IMG}
+                            alt={item.title}
+                            className="w-full h-full object-cover"
+                          />
+                          <div className="absolute top-3 right-3 bg-orange-500 text-white rounded-lg px-2.5 py-1 text-center leading-tight shadow">
+                            <div className="text-base font-extrabold">{item.dayBadge || '05'}</div>
+                            <div className="text-[10px] font-semibold">{item.monthYearBadge || '2026.12'}</div>
+                          </div>
+                        </div>
+
+                        <div className="p-4 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="px-3 py-0.5 rounded-full bg-orange-100 text-orange-600 text-[11px] font-bold">
+                              {item.category || 'clinical_article'}
+                            </span>
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setClinicalArticles((prev) => prev.filter((x) => x.id !== item.id));
+                                  setCloudClinicalArticles((prev) => prev.filter((x) => x.id !== item.id));
+                                  recordAdminActivity(`Hapus artikel klinis: ${item.title}`);
+                                  deleteDoc(doc(db, 'clinical_articles', item.id)).catch(() => {});
+                                }}
+                                className="text-[11px] font-bold text-[#c8102e] hover:underline"
+                              >
+                                Hapus
+                              </button>
+                            )}
+                          </div>
+                          <h3 className="text-base font-extrabold text-slate-900 line-clamp-2">
+                            {item.title}
+                          </h3>
+                          {item.excerpt && (
+                            <p className="text-xs text-slate-500 line-clamp-2">{item.excerpt}</p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="px-4 py-2.5 border-t border-rose-100 flex items-center justify-between text-[11px] text-slate-400">
+                        <span>{item.source || 'DIRUI Clinical Insights'}</span>
                         <span>👁 {item.views ?? 0}</span>
                       </div>
                     </article>
@@ -4201,6 +4511,7 @@ export default function App() {
               activeModuleMenu !== 'QC & Calibrator' &&
               activeModuleMenu !== 'Jadwal Training' &&
               activeModuleMenu !== 'Update Berita DIRUI' &&
+              activeModuleMenu !== 'Artikel Klinis' &&
               activeModuleMenu !== 'Quiz & Sertifikat' && (
                 <div className="space-y-4">
                   <div>
@@ -5237,27 +5548,39 @@ export default function App() {
 
       {showToolModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-3xl p-5 w-full max-w-lg max-h-[88vh] overflow-y-auto space-y-3">
+          <div className="bg-white rounded-3xl p-5 w-full max-w-lg max-h-[90vh] overflow-y-auto space-y-3">
             <div className="flex items-center justify-between">
-              <h4 className="font-extrabold text-sm">{editingToolId ? 'Edit Produk Marketplace' : 'Tambah Produk Marketplace'}</h4>
-              <button type="button" onClick={() => setShowToolModal(false)}><X className="w-5 h-5 text-slate-400" /></button>
+              <h3 className="text-base font-extrabold">{editingToolId ? 'Edit Produk Marketplace' : 'Tambah Produk Marketplace'}</h3>
+              <button type="button" onClick={() => setShowToolModal(false)}>
+                <X className="w-5 h-5 text-slate-400" />
+              </button>
             </div>
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                if (!requireAdmin()) return;
-                if (!toolForm.name.trim()) return;
+                if (!requireAdmin() || !toolForm.name.trim()) return;
+                const payload = {
+                  group: toolForm.group,
+                  model: toolForm.model.trim() || 'DIRUI',
+                  name: toolForm.name.trim(),
+                  subtitle: toolForm.subtitle.trim(),
+                  throughput: toolForm.throughput.trim(),
+                  reagentName: toolForm.reagentName.trim(),
+                  specsSummary: toolForm.specsSummary.trim(),
+                  priceNote: toolForm.priceNote.trim() || 'Hubungi Tim / Inquiry',
+                  toolPhotoUrl: toolForm.toolPhotoUrl || '',
+                  reagentPhotoUrl: toolForm.reagentPhotoUrl || '',
+                  docName: toolForm.docName.trim() || `${toolForm.name.trim().replace(/\s+/g, '_')}.pdf`
+                };
                 if (editingToolId) {
-                  const updated = { id: editingToolId, ...toolForm };
-                  setTools((prev) => prev.map((item) => (item.id === editingToolId ? updated : item)));
-                  recordAdminActivity(`Edit produk ${updated.name}`);
-                  setDoc(doc(db, 'portal_tools', editingToolId), updated).catch(() => {});
+                  setTools((prev) => prev.map((it) => (it.id === editingToolId ? { ...it, ...payload } : it)));
+                  recordAdminActivity(`Edit produk ${payload.name}`);
+                  setDoc(doc(db, 'portal_tools', editingToolId), payload, { merge: true }).catch(() => {});
                 } else {
                   const id = `mp-${Date.now()}`;
-                  const created = { id, ...toolForm };
-                  setTools((prev) => [created, ...prev]);
-                  recordAdminActivity(`Tambah produk ${created.name}`);
-                  setDoc(doc(db, 'portal_tools', id), created).catch(() => {});
+                  setTools((prev) => [{ id, ...payload }, ...prev]);
+                  recordAdminActivity(`Tambah produk ${payload.name}`);
+                  setDoc(doc(db, 'portal_tools', id), payload).catch(() => {});
                 }
                 setShowToolModal(false);
               }}
@@ -5267,26 +5590,29 @@ export default function App() {
                 <select value={toolForm.group} onChange={(e) => setToolForm({ ...toolForm, group: e.target.value })} className="px-3 py-2 rounded-xl border bg-white font-bold">
                   {TOOL_TYPES.map((tp) => <option key={tp} value={tp}>{tp}</option>)}
                 </select>
-                <input type="text" placeholder="Model Alat (contoh: BF-6900)" value={toolForm.model} onChange={(e) => setToolForm({ ...toolForm, model: e.target.value })} className="px-3 py-2 rounded-xl border" />
+                <input type="text" placeholder="Model (contoh: BF-6900)" value={toolForm.model} onChange={(e) => setToolForm({ ...toolForm, model: e.target.value })} className="px-3 py-2 rounded-xl border" />
               </div>
               <input type="text" required placeholder="Nama Alat / Produk" value={toolForm.name} onChange={(e) => setToolForm({ ...toolForm, name: e.target.value })} className="w-full px-3 py-2 rounded-xl border" />
-              <input type="text" placeholder="Deskripsi Ringkas" value={toolForm.subtitle} onChange={(e) => setToolForm({ ...toolForm, subtitle: e.target.value })} className="w-full px-3 py-2 rounded-xl border" />
-              <input type="text" required placeholder="Kapasitas / Throughput" value={toolForm.throughput} onChange={(e) => setToolForm({ ...toolForm, throughput: e.target.value })} className="w-full px-3 py-2 rounded-xl border" />
-              <input type="text" placeholder="Nama Reagen / Kit Pendukung" value={toolForm.reagentName} onChange={(e) => setToolForm({ ...toolForm, reagentName: e.target.value })} className="w-full px-3 py-2 rounded-xl border" />
-              <textarea rows={2} placeholder="Spesifikasi tambahan..." value={toolForm.specsSummary} onChange={(e) => setToolForm({ ...toolForm, specsSummary: e.target.value })} className="w-full px-3 py-2 rounded-xl border" />
-
+              <input type="text" placeholder="Deskripsi Singkat" value={toolForm.subtitle} onChange={(e) => setToolForm({ ...toolForm, subtitle: e.target.value })} className="w-full px-3 py-2 rounded-xl border" />
               <div className="grid grid-cols-2 gap-2">
+                <input type="text" placeholder="Kapasitas (contoh: 90 tes/jam)" value={toolForm.throughput} onChange={(e) => setToolForm({ ...toolForm, throughput: e.target.value })} className="px-3 py-2 rounded-xl border" />
+                <input type="text" placeholder="Nama Reagen Kompatibel" value={toolForm.reagentName} onChange={(e) => setToolForm({ ...toolForm, reagentName: e.target.value })} className="px-3 py-2 rounded-xl border" />
+              </div>
+              <input type="text" placeholder="Ringkasan Spesifikasi" value={toolForm.specsSummary} onChange={(e) => setToolForm({ ...toolForm, specsSummary: e.target.value })} className="w-full px-3 py-2 rounded-xl border" />
+
+              <div className="grid grid-cols-2 gap-2 pt-1">
                 <label className="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/50 font-bold text-[#c8102e] flex items-center justify-center gap-1.5 cursor-pointer">
                   <ImageIcon className="w-4 h-4" />
-                  <span>{toolForm.toolPhotoUrl ? 'Foto Alat Terpilih' : 'Upload Foto Alat'}</span>
+                  <span className="truncate">{toolForm.toolPhotoUrl ? 'Ganti Foto Alat' : 'Upload Foto Alat'}</span>
                   <input
                     type="file"
                     accept="image/*"
                     onChange={async (e) => {
                       const f = e.target.files?.[0];
                       if (!f) return;
-                      const url = await compressPhoto(f, 600, 0.78);
-                      setToolForm((prev) => ({ ...prev, toolPhotoUrl: url }));
+                      const comp = await compressPhoto(f, 520, 0.75);
+                      setToolForm((prev) => ({ ...prev, toolPhotoUrl: comp }));
+                      e.target.value = '';
                     }}
                     className="hidden"
                   />
@@ -5294,22 +5620,25 @@ export default function App() {
 
                 <label className="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/50 font-bold text-[#c8102e] flex items-center justify-center gap-1.5 cursor-pointer">
                   <ImageIcon className="w-4 h-4" />
-                  <span>{toolForm.reagentPhotoUrl ? 'Foto Reagen Terpilih' : 'Upload Foto Reagen'}</span>
+                  <span className="truncate">{toolForm.reagentPhotoUrl ? 'Ganti Foto Reagen' : 'Upload Foto Reagen'}</span>
                   <input
                     type="file"
                     accept="image/*"
                     onChange={async (e) => {
                       const f = e.target.files?.[0];
                       if (!f) return;
-                      const url = await compressPhoto(f, 600, 0.78);
-                      setToolForm((prev) => ({ ...prev, reagentPhotoUrl: url }));
+                      const comp = await compressPhoto(f, 520, 0.75);
+                      setToolForm((prev) => ({ ...prev, reagentPhotoUrl: comp }));
+                      e.target.value = '';
                     }}
                     className="hidden"
                   />
                 </label>
               </div>
 
-              <button type="submit" className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">Simpan Produk</button>
+              <button type="submit" className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">
+                {editingToolId ? 'Simpan Perubahan Produk' : 'Simpan Produk'}
+              </button>
             </form>
           </div>
         </div>
@@ -5319,22 +5648,60 @@ export default function App() {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-3xl p-5 w-full max-w-md space-y-3">
             <div className="flex items-center justify-between">
-              <h4 className="font-extrabold text-sm">Ajukan Pertanyaan (Auto-Jawab Gemini AI)</h4>
-              <button type="button" onClick={() => setShowAskModal(false)}><X className="w-5 h-5 text-slate-400" /></button>
+              <h3 className="text-base font-extrabold">Buat Pertanyaan / Diskusi</h3>
+              <button type="button" onClick={() => setShowAskModal(false)}>
+                <X className="w-5 h-5 text-slate-400" />
+              </button>
             </div>
             <form onSubmit={handleCreateQuestion} className="space-y-2.5 text-xs">
               <div className="grid grid-cols-2 gap-2">
-                <input type="text" required placeholder="Seri Alat" value={askInstrument} onChange={(e) => setAskInstrument(e.target.value)} className="px-3 py-2 rounded-xl border" />
-                <select value={askCategory} onChange={(e) => setAskCategory(e.target.value)} className="px-3 py-2 rounded-xl border bg-white">
+                <select value={askCategory} onChange={(e) => setAskCategory(e.target.value)} className="px-3 py-2 rounded-xl border bg-white font-bold">
                   <option value="Urinalysis">Urinalysis</option>
                   <option value="Hematology">Hematology</option>
                   <option value="Chemistry">Chemistry</option>
                 </select>
+                <input type="text" required placeholder="Seri Alat (misal: FUS-3000P)" value={askInstrument} onChange={(e) => setAskInstrument(e.target.value)} className="px-3 py-2 rounded-xl border" />
               </div>
-              <input type="text" required placeholder="Judul Pertanyaan / Kode Error" value={askTitle} onChange={(e) => setAskTitle(e.target.value)} className="w-full px-3 py-2 rounded-xl border" />
-              <textarea rows={3} required placeholder="Jelaskan gejala di lapangan..." value={askBody} onChange={(e) => setAskBody(e.target.value)} className="w-full p-3 rounded-xl border" />
+              <input type="text" required placeholder="Judul Pertanyaan / Error Code" value={askTitle} onChange={(e) => setAskTitle(e.target.value)} className="w-full px-3 py-2 rounded-xl border" />
+              <textarea rows={3} placeholder="Jelaskan kondisi alat, QC, atau kalibrasi..." value={askBody} onChange={(e) => setAskBody(e.target.value)} className="w-full px-3 py-2 rounded-xl border" />
+
+              <div className="space-y-1.5">
+                <label className="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/50 font-bold text-[#c8102e] inline-flex items-center gap-1.5 cursor-pointer">
+                  <Paperclip className="w-3.5 h-3.5" />
+                  <span>Lampirkan Foto / Dokumen</span>
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"
+                    onChange={async (e) => {
+                      const files = Array.from(e.target.files || []);
+                      const loaded = await Promise.all(files.map(readFileAsAttachment));
+                      setAskAttachments((prev) => [...prev, ...loaded]);
+                      e.target.value = '';
+                    }}
+                    className="hidden"
+                  />
+                </label>
+                {askAttachments.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {askAttachments.map((att) => (
+                      <span key={att.id} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-100 text-[#9e0b24] font-bold">
+                        {att.name}
+                        <button
+                          type="button"
+                          onClick={() => setAskAttachments((prev) => prev.filter((x) => x.id !== att.id))}
+                          className="text-[#c8102e]"
+                        >
+                          &times;
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <button type="submit" disabled={creatingQuestion} className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">
-                {creatingQuestion ? 'Memproses Gemini AI...' : 'Kirim & Dapatkan Jawaban AI'}
+                {creatingQuestion ? 'Memproses Gemini AI...' : 'Kirim Pertanyaan'}
               </button>
             </form>
           </div>
@@ -5345,26 +5712,30 @@ export default function App() {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-3xl p-5 w-full max-w-md space-y-3">
             <div className="flex items-center justify-between">
-              <h4 className="font-extrabold text-sm">{authMode === 'login' ? `Masuk Akun ${t.appName}` : 'Daftar User Baru'}</h4>
-              <button type="button" onClick={() => setShowAuthModal(false)}><X className="w-5 h-5 text-slate-400" /></button>
+              <h3 className="text-base font-extrabold">{authMode === 'login' ? 'Masuk Akun' : 'Daftar Akun Baru'}</h3>
+              <button type="button" onClick={() => setShowAuthModal(false)}>
+                <X className="w-5 h-5 text-slate-400" />
+              </button>
             </div>
-            <div className="grid grid-cols-2 bg-rose-50 p-1 rounded-xl text-xs font-bold">
-              <button type="button" onClick={() => setAuthMode('login')} className={`py-1.5 rounded-lg ${authMode === 'login' ? 'bg-white text-[#c8102e]' : 'text-slate-500'}`}>Masuk</button>
-              <button type="button" onClick={() => setAuthMode('register')} className={`py-1.5 rounded-lg ${authMode === 'register' ? 'bg-white text-[#c8102e]' : 'text-slate-500'}`}>Daftar</button>
+            <div className="flex gap-2 text-xs">
+              <button type="button" onClick={() => { setAuthMode('login'); setAuthMsg(''); }} className={`flex-1 py-2 rounded-xl font-bold ${authMode === 'login' ? 'bg-[#c8102e] text-white' : 'bg-rose-50'}`}>
+                Masuk
+              </button>
+              <button type="button" onClick={() => { setAuthMode('register'); setAuthMsg(''); }} className={`flex-1 py-2 rounded-xl font-bold ${authMode === 'register' ? 'bg-[#c8102e] text-white' : 'bg-rose-50'}`}>
+                Daftar
+              </button>
             </div>
-            {authMsg && <p className="text-xs text-red-600 bg-red-50 p-2 rounded-xl">{authMsg}</p>}
+            {authMsg && <p className="text-xs font-bold text-[#c8102e]">{authMsg}</p>}
             <form onSubmit={handleAuthSubmit} className="space-y-2.5 text-xs">
               {authMode === 'register' && (
                 <>
                   <input type="text" required placeholder="Nama Lengkap" value={regName} onChange={(e) => setRegName(e.target.value)} className="w-full px-3 py-2 rounded-xl border" />
-                  <div className="grid grid-cols-2 gap-2">
-                    <input type="text" required placeholder="Perusahaan / RS / Lab" value={regCompany} onChange={(e) => setRegCompany(e.target.value)} className="px-3 py-2 rounded-xl border" />
-                    <select value={regCity} onChange={(e) => setRegCity(e.target.value)} className="px-3 py-2 rounded-xl border bg-white font-semibold">
-                      {INDONESIA_REGIONS.map((region) => (
-                        <option key={region} value={region}>{region}</option>
-                      ))}
-                    </select>
-                  </div>
+                  <input type="text" placeholder="Instansi / RS / PT" value={regCompany} onChange={(e) => setRegCompany(e.target.value)} className="w-full px-3 py-2 rounded-xl border" />
+                  <select value={regCity} onChange={(e) => setRegCity(e.target.value)} className="w-full px-3 py-2 rounded-xl border bg-white font-semibold">
+                    {INDONESIA_REGIONS.map((region) => (
+                      <option key={region} value={region}>{region}</option>
+                    ))}
+                  </select>
                   <select value={regRole} onChange={(e) => setRegRole(e.target.value)} className="w-full px-3 py-2 rounded-xl border bg-white font-semibold">
                     <option value="Teknisi">Teknisi</option>
                     <option value="Distributor Partner">Distributor Partner</option>
@@ -5374,30 +5745,31 @@ export default function App() {
                 </>
               )}
               <input type="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-3 py-2 rounded-xl border" />
-              <input type="password" required minLength={6} placeholder="Password (min. 6 karakter)" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full px-3 py-2 rounded-xl border" />
+              <input type="password" required placeholder="Password (min. 6 karakter)" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full px-3 py-2 rounded-xl border" />
               <button type="submit" className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">
-                {authMode === 'login' ? 'Masuk' : 'Daftar Akun'}
+                {authMode === 'login' ? 'Masuk' : 'Daftar & Simpan'}
               </button>
             </form>
           </div>
         </div>
       )}
 
-      <nav className="fixed bottom-0 inset-x-0 bg-white/95 border-t border-rose-200/80 z-30">
-        <div className={`w-full mx-auto grid grid-cols-4 py-1.5 ${isDesktopMode ? 'max-w-3xl' : 'max-w-md'}`}>
+      <nav className="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-rose-200 px-2 py-2 z-30">
+        <div className={`w-full mx-auto flex items-center justify-around ${isDesktopMode ? 'max-w-3xl' : 'max-w-md'}`}>
           {navItems.map((item) => {
             const Icon = item.icon;
-            const active = activeNav === item.id;
+            const active = activeNav === item.id || (item.id === 'home' && activeNav === 'module_page');
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setActiveNav(item.id)}
-                className={`flex flex-col items-center justify-center py-1 gap-0.5 text-[11px] font-bold ${
-                  active ? 'text-[#c8102e]' : 'text-slate-500'
+                className={`relative flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-bold transition ${
+                  active ? 'text-[#c8102e] bg-rose-50/90' : 'text-slate-500 hover:text-[#c8102e]'
                 }`}
               >
-                <Icon className="w-5 h-5" /><span>{item.label}</span>
+                <Icon className="w-4 h-4" />
+                <span>{item.label}</span>
               </button>
             );
           })}
