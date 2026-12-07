@@ -106,6 +106,29 @@ function pickColumnValue(normRow, keys, fallback = '') {
   return fallback;
 }
 
+function evaluateEssayAnswer(userText = '', keywords = [], rubricNote = '') {
+  const cleanUser = String(userText || '').toLowerCase();
+  const list = Array.isArray(keywords)
+    ? keywords.map((k) => String(k || '').trim().toLowerCase()).filter(Boolean)
+    : [];
+
+  if (list.length === 0) {
+    const hasSubstance = cleanUser.trim().length >= 15;
+    return {
+      ratio: hasSubstance ? 1 : 0,
+      matchedKeywords: [],
+      missingKeywords: [],
+      rubricNote
+    };
+  }
+
+  const matchedKeywords = list.filter((kw) => cleanUser.includes(kw));
+  const missingKeywords = list.filter((kw) => !cleanUser.includes(kw));
+  const ratio = matchedKeywords.length / list.length;
+
+  return { ratio, matchedKeywords, missingKeywords, rubricNote };
+}
+
 const TOOL_TYPES = [
   'Hematology',
   'Chemistry',
@@ -136,6 +159,7 @@ const INITIAL_QUIZ_SESSIONS = [
     questions: [
       {
         id: 'q-fus-1',
+        type: 'mcq',
         question: 'Langkah pertama yang tepat saat muncul peringatan E-312 setelah ganti Sheath Fluid pada FUS-3000P adalah?',
         options: [
           'Mengganti mainboard langsung tanpa pengecekan jalur cairan',
@@ -148,6 +172,7 @@ const INITIAL_QUIZ_SESSIONS = [
       },
       {
         id: 'q-fus-2',
+        type: 'mcq',
         question: 'Mengapa kit insert QC sesuai nomor lot wajib dicek sebelum menjalankan kontrol rutin?',
         options: [
           'Agar warna layar berubah otomatis',
@@ -157,6 +182,13 @@ const INITIAL_QUIZ_SESSIONS = [
         ],
         correctIndex: 1,
         explanation: 'Setiap nomor lot reagen/kontrol memiliki rentang target assay spesifik pada kit insert. Menggunakan target lot lama berisiko menimbulkan false flag QC atau salah penilaian kelayakan alat.'
+      },
+      {
+        id: 'q-fus-3-essay',
+        type: 'essay',
+        question: 'Jelaskan secara singkat prosedur penanganan di lapangan ketika fokus kamera flow cell FUS-3000P tidak stabil setelah pembersihan rutin!',
+        keywords: ['debubble', 'sheath', 'focus calibration', 'kontrol'],
+        explanation: 'Pastikan botol dan selang Sheath Fluid bebas gelembung udara, jalankan Debubble dari menu Maintenance, lakukan Focus Calibration hingga status berhasil, lalu verifikasi menggunakan kontrol sedimen urin.'
       }
     ]
   },
@@ -171,6 +203,7 @@ const INITIAL_QUIZ_SESSIONS = [
     questions: [
       {
         id: 'q-hem-1',
+        type: 'mcq',
         question: 'Sebelum menjalankan kalibrasi dan QC rutin pada analyzer hematologi DIRUI BF-6900, hal utama yang diperiksa adalah?',
         options: [
           'Ketersediaan reagen (Diluent, Lyse, Sheath), jalur selang bebas gelembung/tekukan, dan hasil background check',
@@ -570,19 +603,6 @@ const INITIAL_MODULE_DOCS = [
     title: 'Deck Presentasi Solusi Kimia Klinik DIRUI CS-1200',
     desc: 'Materi presentasi kapasitas pemeriksaan, akurasi fotometri, dan integrasi LIS laboratorium.',
     fileName: 'Deck_CS-1200.pdf',
-    fileUrl: '',
-    mediaUrl: '',
-    mediaType: ''
-  },
-  {
-    id: 'mod-klinis-1',
-    menu: 'Artikel Klinis',
-    docCategory: 'Clinical Article',
-    toolType: 'Hematology',
-    instrument: 'BF-6900',
-    title: 'Evaluasi Parameter Hematologi & Scattergram Klinis',
-    desc: 'Catatan klinis interpretasi hasil hitung darah lengkap dan kontrol mutu laboratorium.',
-    fileName: 'Artikel_Klinis_Hematologi.pdf',
     fileUrl: '',
     mediaUrl: '',
     mediaType: ''
@@ -1231,22 +1251,26 @@ export default function App() {
     instrument: 'FUS-3000P',
     passingScore: 80,
     durationMinutes: 20,
+    questionType: 'mcq',
     questionText: '',
     opt0: '',
     opt1: '',
     opt2: '',
     opt3: '',
     correctIndex: 0,
+    keywordsText: '',
     explanation: ''
   });
 
   const [appendQuestionForm, setAppendQuestionForm] = useState({
+    questionType: 'mcq',
     questionText: '',
     opt0: '',
     opt1: '',
     opt2: '',
     opt3: '',
     correctIndex: 0,
+    keywordsText: '',
     explanation: ''
   });
 
@@ -1571,23 +1595,49 @@ export default function App() {
 
   const activeQuiz = quizSessions.find((qz) => qz.id === activeQuizId) || quizSessions[0] || null;
 
-  const handleStageQuestionToNewSession = () => {
-    if (!requireAdmin()) return;
-    if (!newQuizForm.questionText.trim()) return;
-    const opts = [newQuizForm.opt0, newQuizForm.opt1, newQuizForm.opt2, newQuizForm.opt3]
+  const buildQuestionFromForm = (formObj) => {
+    if (!formObj.questionText.trim()) return null;
+    const isEssay = formObj.questionType === 'essay';
+
+    if (isEssay) {
+      const keywords = String(formObj.keywordsText || '')
+        .split(',')
+        .map((k) => k.trim())
+        .filter(Boolean);
+      return {
+        id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type: 'essay',
+        question: formObj.questionText.trim(),
+        keywords,
+        explanation:
+          formObj.explanation.trim() ||
+          (keywords.length > 0
+            ? `Poin kunci jawaban: ${keywords.join(', ')}.`
+            : 'Sesuai prosedur operasional dan troubleshooting standar DIRUI.')
+      };
+    }
+
+    const opts = [formObj.opt0, formObj.opt1, formObj.opt2, formObj.opt3]
       .map((s) => s.trim())
       .filter(Boolean);
-    if (opts.length < 2) return;
+    if (opts.length < 2) return null;
 
-    const idx = Math.min(Number(newQuizForm.correctIndex) || 0, opts.length - 1);
-    const stagedQ = {
+    const idx = Math.min(Number(formObj.correctIndex) || 0, opts.length - 1);
+    return {
       id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      question: newQuizForm.questionText.trim(),
+      type: 'mcq',
+      question: formObj.questionText.trim(),
       options: opts,
       correctIndex: idx,
       explanation:
-        newQuizForm.explanation.trim() || `Jawaban benar adalah "${opts[idx]}".`
+        formObj.explanation.trim() || `Jawaban benar adalah "${opts[idx]}".`
     };
+  };
+
+  const handleStageQuestionToNewSession = () => {
+    if (!requireAdmin()) return;
+    const stagedQ = buildQuestionFromForm(newQuizForm);
+    if (!stagedQ) return;
 
     setDraftSessionQuestions((prev) => [...prev, stagedQ]);
     setNewQuizForm((prev) => ({
@@ -1598,6 +1648,7 @@ export default function App() {
       opt2: '',
       opt3: '',
       correctIndex: 0,
+      keywordsText: '',
       explanation: ''
     }));
   };
@@ -1608,22 +1659,8 @@ export default function App() {
     if (!newQuizForm.title.trim()) return;
 
     const compiledQuestions = [...draftSessionQuestions];
-    if (newQuizForm.questionText.trim()) {
-      const opts = [newQuizForm.opt0, newQuizForm.opt1, newQuizForm.opt2, newQuizForm.opt3]
-        .map((s) => s.trim())
-        .filter(Boolean);
-      if (opts.length >= 2) {
-        const idx = Math.min(Number(newQuizForm.correctIndex) || 0, opts.length - 1);
-        compiledQuestions.push({
-          id: `q-${Date.now()}`,
-          question: newQuizForm.questionText.trim(),
-          options: opts,
-          correctIndex: idx,
-          explanation:
-            newQuizForm.explanation.trim() || `Jawaban benar adalah "${opts[idx]}".`
-        });
-      }
-    }
+    const inlineQ = buildQuestionFromForm(newQuizForm);
+    if (inlineQ) compiledQuestions.push(inlineQ);
 
     if (compiledQuestions.length === 0) {
       setLastQuizResultMsg('Tambahkan minimal 1 pertanyaan terlebih dahulu sebelum menyimpan sesi.');
@@ -1659,6 +1696,7 @@ export default function App() {
       opt2: '',
       opt3: '',
       correctIndex: 0,
+      keywordsText: '',
       explanation: ''
     }));
 
@@ -1668,27 +1706,8 @@ export default function App() {
   const handleAppendQuestionToActiveQuiz = async (e) => {
     e.preventDefault();
     if (!requireAdmin() || !activeQuiz) return;
-    if (!appendQuestionForm.questionText.trim()) return;
-
-    const opts = [
-      appendQuestionForm.opt0,
-      appendQuestionForm.opt1,
-      appendQuestionForm.opt2,
-      appendQuestionForm.opt3
-    ]
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (opts.length < 2) return;
-
-    const idx = Math.min(Number(appendQuestionForm.correctIndex) || 0, opts.length - 1);
-    const addedQ = {
-      id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      question: appendQuestionForm.questionText.trim(),
-      options: opts,
-      correctIndex: idx,
-      explanation:
-        appendQuestionForm.explanation.trim() || `Jawaban benar adalah "${opts[idx]}".`
-    };
+    const addedQ = buildQuestionFromForm(appendQuestionForm);
+    if (!addedQ) return;
 
     const updatedSession = {
       ...activeQuiz,
@@ -1699,12 +1718,14 @@ export default function App() {
       prev.map((qz) => (qz.id === activeQuiz.id ? updatedSession : qz))
     );
     setAppendQuestionForm({
+      questionType: 'mcq',
       questionText: '',
       opt0: '',
       opt1: '',
       opt2: '',
       opt3: '',
       correctIndex: 0,
+      keywordsText: '',
       explanation: ''
     });
     setLastQuizResultMsg(
@@ -1737,15 +1758,51 @@ export default function App() {
     if (!activeQuiz || !activeQuiz.questions?.length) return;
 
     const totalQ = activeQuiz.questions.length;
+    let totalScorePoints = 0;
     let correctCount = 0;
+
     const reviewItems = activeQuiz.questions.map((qItem, idx) => {
+      const isEssay = qItem.type === 'essay';
+
+      if (isEssay) {
+        const rawAnswer = String(quizAnswers[qItem.id] || '').trim();
+        const evalRes = evaluateEssayAnswer(
+          rawAnswer,
+          qItem.keywords,
+          qItem.explanation
+        );
+        totalScorePoints += evalRes.ratio;
+        const isPassItem = evalRes.ratio >= 0.5;
+        if (isPassItem) correctCount += 1;
+
+        return {
+          number: idx + 1,
+          id: qItem.id,
+          type: 'essay',
+          question: qItem.question,
+          selectedText: rawAnswer || 'Tidak dijawab',
+          correctText: qItem.explanation || 'Sesuai standar teknis DIRUI.',
+          isCorrect: isPassItem,
+          matchedKeywords: evalRes.matchedKeywords,
+          missingKeywords: evalRes.missingKeywords,
+          explanation:
+            qItem.explanation ||
+            'Pastikan mencantumkan langkah pemeriksaan utama, kalibrasi, dan verifikasi kontrol.'
+        };
+      }
+
       const selectedIdx =
         quizAnswers[qItem.id] !== undefined ? Number(quizAnswers[qItem.id]) : -1;
       const isCorrect = selectedIdx === Number(qItem.correctIndex);
-      if (isCorrect) correctCount += 1;
+      if (isCorrect) {
+        totalScorePoints += 1;
+        correctCount += 1;
+      }
+
       return {
         number: idx + 1,
         id: qItem.id,
+        type: 'mcq',
         question: qItem.question,
         selectedText:
           selectedIdx >= 0 && qItem.options?.[selectedIdx]
@@ -1759,7 +1816,7 @@ export default function App() {
       };
     });
 
-    const score = Math.round((correctCount / totalQ) * 100);
+    const score = Math.round((totalScorePoints / totalQ) * 100);
     const passingGrade = Number(activeQuiz.passingScore) || 80;
     const passed = score >= passingGrade;
     const issuedDate = new Date().toLocaleDateString('id-ID', {
@@ -3449,7 +3506,7 @@ export default function App() {
                       Sesi Quiz Upgrade Knowledge &amp; Sertifikat
                     </h2>
                     <p className="text-xs text-slate-500">
-                      Dilengkapi pembahasan teknis detail setiap jawaban setelah submit. Hasil privat antara peserta &amp; Service Manager Dirui (Aziz Subarkah).
+                      Mendukung soal Pilihan Ganda maupun Essay dengan pembahasan teknis detail setelah submit. Hasil privat antara peserta &amp; Service Manager Dirui (Aziz Subarkah).
                     </p>
                   </div>
                   <span className="px-3 py-1 rounded-full bg-rose-100 text-[#9e0b24] font-extrabold">
@@ -3509,50 +3566,77 @@ export default function App() {
                     </div>
 
                     <div className="space-y-4">
-                      {(activeQuiz.questions || []).map((qItem, qIdx) => (
-                        <div key={qItem.id} className="p-3.5 rounded-2xl bg-white border border-rose-100 space-y-2">
-                          <div className="flex items-start justify-between gap-2">
-                            <p className="font-extrabold text-slate-900">
-                              {qIdx + 1}. {qItem.question}
-                            </p>
-                            {isAdmin && (activeQuiz.questions?.length || 0) > 1 && (
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteQuestionFromActiveQuiz(qItem.id)}
-                                className="px-2 py-0.5 rounded bg-rose-50 text-[#c8102e] text-[10px] font-bold shrink-0"
-                              >
-                                Hapus Soal
-                              </button>
-                            )}
-                          </div>
-                          <div className="space-y-1.5">
-                            {(qItem.options || []).map((optText, optIdx) => {
-                              const checked = Number(quizAnswers[qItem.id]) === optIdx;
-                              return (
-                                <label
-                                  key={optIdx}
-                                  className={`flex items-center gap-2.5 p-2 rounded-xl border cursor-pointer transition ${
-                                    checked
-                                      ? 'bg-rose-50 border-[#c8102e] text-slate-900 font-bold'
-                                      : 'bg-white border-slate-200 text-slate-700 hover:bg-rose-50/40'
+                      {(activeQuiz.questions || []).map((qItem, qIdx) => {
+                        const isEssay = qItem.type === 'essay';
+                        return (
+                          <div key={qItem.id} className="p-3.5 rounded-2xl bg-white border border-rose-100 space-y-2.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="space-y-1">
+                                <span
+                                  className={`inline-block px-2 py-0.5 rounded text-[10px] font-extrabold ${
+                                    isEssay
+                                      ? 'bg-indigo-100 text-indigo-800'
+                                      : 'bg-rose-100 text-[#9e0b24]'
                                   }`}
                                 >
-                                  <input
-                                    type="radio"
-                                    name={`q-${qItem.id}`}
-                                    checked={checked}
-                                    onChange={() =>
-                                      setQuizAnswers((prev) => ({ ...prev, [qItem.id]: optIdx }))
-                                    }
-                                    className="accent-[#c8102e]"
-                                  />
-                                  <span>{optText}</span>
-                                </label>
-                              );
-                            })}
+                                  {isEssay ? 'SOAL ESSAY' : 'PILIHAN GANDA'}
+                                </span>
+                                <p className="font-extrabold text-slate-900">
+                                  {qIdx + 1}. {qItem.question}
+                                </p>
+                              </div>
+                              {isAdmin && (activeQuiz.questions?.length || 0) > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteQuestionFromActiveQuiz(qItem.id)}
+                                  className="px-2 py-0.5 rounded bg-rose-50 text-[#c8102e] text-[10px] font-bold shrink-0"
+                                >
+                                  Hapus Soal
+                                </button>
+                              )}
+                            </div>
+
+                            {isEssay ? (
+                              <textarea
+                                rows={3}
+                                placeholder="Tuliskan analisa teknis dan langkah penanganan Anda secara jelas..."
+                                value={quizAnswers[qItem.id] || ''}
+                                onChange={(e) =>
+                                  setQuizAnswers((prev) => ({ ...prev, [qItem.id]: e.target.value }))
+                                }
+                                className="w-full p-3 rounded-xl border border-rose-200 bg-rose-50/20 text-slate-800 focus:outline-none focus:border-[#c8102e]"
+                              />
+                            ) : (
+                              <div className="space-y-1.5">
+                                {(qItem.options || []).map((optText, optIdx) => {
+                                  const checked = Number(quizAnswers[qItem.id]) === optIdx;
+                                  return (
+                                    <label
+                                      key={optIdx}
+                                      className={`flex items-center gap-2.5 p-2 rounded-xl border cursor-pointer transition ${
+                                        checked
+                                          ? 'bg-rose-50 border-[#c8102e] text-slate-900 font-bold'
+                                          : 'bg-white border-slate-200 text-slate-700 hover:bg-rose-50/40'
+                                      }`}
+                                    >
+                                      <input
+                                        type="radio"
+                                        name={`q-${qItem.id}`}
+                                        checked={checked}
+                                        onChange={() =>
+                                          setQuizAnswers((prev) => ({ ...prev, [qItem.id]: optIdx }))
+                                        }
+                                        className="accent-[#c8102e]"
+                                      />
+                                      <span>{optText}</span>
+                                    </label>
+                                  );
+                                })}
+                              </div>
+                            )}
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
 
                     <button
@@ -3582,7 +3666,7 @@ export default function App() {
                             : 'bg-amber-100 text-amber-800'
                         }`}
                       >
-                        Skor {lastQuizReview.score}% ({lastQuizReview.correctCount}/{lastQuizReview.totalQ} Benar)
+                        Skor {lastQuizReview.score}% ({lastQuizReview.correctCount}/{lastQuizReview.totalQ} Terpenuhi)
                       </span>
                     </div>
 
@@ -3598,7 +3682,7 @@ export default function App() {
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-extrabold text-slate-900">
-                              Soal #{rev.number}: {rev.question}
+                              Soal #{rev.number} ({rev.type === 'essay' ? 'Essay' : 'Pilihan Ganda'}): {rev.question}
                             </span>
                             <span
                               className={`px-2 py-0.5 rounded text-[10px] font-extrabold shrink-0 ${
@@ -3607,19 +3691,33 @@ export default function App() {
                                   : 'bg-[#c8102e] text-white'
                               }`}
                             >
-                              {rev.isCorrect ? 'BENAR' : 'PERLU REVIEW'}
+                              {rev.isCorrect ? 'TERPENUHI' : 'PERLU REVIEW'}
                             </span>
                           </div>
-                          <p className="text-slate-700">
+                          <p className="text-slate-700 whitespace-pre-line">
                             <strong>Jawaban Anda:</strong> {rev.selectedText}
                           </p>
-                          {!rev.isCorrect && (
+                          {rev.type === 'essay' && (rev.matchedKeywords?.length > 0 || rev.missingKeywords?.length > 0) && (
+                            <div className="flex flex-wrap gap-1.5 pt-0.5">
+                              {(rev.matchedKeywords || []).map((kw) => (
+                                <span key={kw} className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                                  ✓ {kw}
+                                </span>
+                              ))}
+                              {(rev.missingKeywords || []).map((kw) => (
+                                <span key={kw} className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">
+                                  ! Belum disebut: {kw}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          {rev.type !== 'essay' && !rev.isCorrect && (
                             <p className="text-emerald-800">
                               <strong>Jawaban Tepat:</strong> {rev.correctText}
                             </p>
                           )}
                           <div className="p-2.5 rounded-xl bg-white border border-slate-200/80 text-slate-700 leading-relaxed">
-                            <strong className="text-[#9e0b24]">Penjelasan Teknis:</strong>{' '}
+                            <strong className="text-[#9e0b24]">Penjelasan / Model Jawaban Standar:</strong>{' '}
                             {rev.explanation}
                           </div>
                         </div>
@@ -3638,29 +3736,60 @@ export default function App() {
                         + Tambah Pertanyaan ke Sesi Aktif: &ldquo;{activeQuiz.title}&rdquo;
                       </p>
                       <span className="px-2.5 py-0.5 rounded-full bg-white border border-emerald-200 text-emerald-800 font-extrabold text-[11px]">
-                        Saat ini: {activeQuiz.questions?.length || 0} / 10+ Soal
+                        Saat ini: {activeQuiz.questions?.length || 0} Soal
                       </span>
                     </div>
-                    <input
-                      type="text"
-                      required
-                      placeholder={`Pertanyaan ke-${(activeQuiz.questions?.length || 0) + 1}...`}
-                      value={appendQuestionForm.questionText}
-                      onChange={(e) =>
-                        setAppendQuestionForm({ ...appendQuestionForm, questionText: e.target.value })
-                      }
-                      className="w-full px-3 py-2 rounded-xl border bg-white"
-                    />
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                      <input type="text" required placeholder="Pilihan A" value={appendQuestionForm.opt0} onChange={(e) => setAppendQuestionForm({ ...appendQuestionForm, opt0: e.target.value })} className="px-3 py-2 rounded-xl border bg-white" />
-                      <input type="text" required placeholder="Pilihan B" value={appendQuestionForm.opt1} onChange={(e) => setAppendQuestionForm({ ...appendQuestionForm, opt1: e.target.value })} className="px-3 py-2 rounded-xl border bg-white" />
-                      <input type="text" placeholder="Pilihan C" value={appendQuestionForm.opt2} onChange={(e) => setAppendQuestionForm({ ...appendQuestionForm, opt2: e.target.value })} className="px-3 py-2 rounded-xl border bg-white" />
-                      <input type="text" placeholder="Pilihan D" value={appendQuestionForm.opt3} onChange={(e) => setAppendQuestionForm({ ...appendQuestionForm, opt3: e.target.value })} className="px-3 py-2 rounded-xl border bg-white" />
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                      <select
+                        value={appendQuestionForm.questionType}
+                        onChange={(e) =>
+                          setAppendQuestionForm({ ...appendQuestionForm, questionType: e.target.value })
+                        }
+                        className="px-3 py-2 rounded-xl border bg-white font-bold"
+                      >
+                        <option value="mcq">Tipe: Pilihan Ganda</option>
+                        <option value="essay">Tipe: Essay</option>
+                      </select>
+                      <input
+                        type="text"
+                        required
+                        placeholder={`Pertanyaan ke-${(activeQuiz.questions?.length || 0) + 1}...`}
+                        value={appendQuestionForm.questionText}
+                        onChange={(e) =>
+                          setAppendQuestionForm({ ...appendQuestionForm, questionText: e.target.value })
+                        }
+                        className="md:col-span-2 px-3 py-2 rounded-xl border bg-white"
+                      />
                     </div>
+
+                    {appendQuestionForm.questionType === 'essay' ? (
+                      <input
+                        type="text"
+                        placeholder="Kata kunci penilaian (pisahkan dengan koma, misal: debubble, sheath, focus calibration)"
+                        value={appendQuestionForm.keywordsText}
+                        onChange={(e) =>
+                          setAppendQuestionForm({ ...appendQuestionForm, keywordsText: e.target.value })
+                        }
+                        className="w-full px-3 py-2 rounded-xl border bg-white"
+                      />
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <input type="text" required placeholder="Pilihan A" value={appendQuestionForm.opt0} onChange={(e) => setAppendQuestionForm({ ...appendQuestionForm, opt0: e.target.value })} className="px-3 py-2 rounded-xl border bg-white" />
+                        <input type="text" required placeholder="Pilihan B" value={appendQuestionForm.opt1} onChange={(e) => setAppendQuestionForm({ ...appendQuestionForm, opt1: e.target.value })} className="px-3 py-2 rounded-xl border bg-white" />
+                        <input type="text" placeholder="Pilihan C" value={appendQuestionForm.opt2} onChange={(e) => setAppendQuestionForm({ ...appendQuestionForm, opt2: e.target.value })} className="px-3 py-2 rounded-xl border bg-white" />
+                        <input type="text" placeholder="Pilihan D" value={appendQuestionForm.opt3} onChange={(e) => setAppendQuestionForm({ ...appendQuestionForm, opt3: e.target.value })} className="px-3 py-2 rounded-xl border bg-white" />
+                      </div>
+                    )}
+
                     <textarea
                       rows={2}
                       required
-                      placeholder="Penjelasan / Pembahasan detail untuk upgrade knowledge setelah peserta menjawab..."
+                      placeholder={
+                        appendQuestionForm.questionType === 'essay'
+                          ? 'Model jawaban ideal & penjelasan teknis setelah peserta menjawab...'
+                          : 'Penjelasan / Pembahasan detail untuk upgrade knowledge setelah peserta menjawab...'
+                      }
                       value={appendQuestionForm.explanation}
                       onChange={(e) =>
                         setAppendQuestionForm({ ...appendQuestionForm, explanation: e.target.value })
@@ -3668,21 +3797,27 @@ export default function App() {
                       className="w-full px-3 py-2 rounded-xl border bg-white"
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <select
-                        value={appendQuestionForm.correctIndex}
-                        onChange={(e) =>
-                          setAppendQuestionForm({
-                            ...appendQuestionForm,
-                            correctIndex: Number(e.target.value)
-                          })
-                        }
-                        className="px-3 py-2 rounded-xl border bg-white font-bold"
-                      >
-                        <option value={0}>Jawaban Benar: Pilihan A</option>
-                        <option value={1}>Jawaban Benar: Pilihan B</option>
-                        <option value={2}>Jawaban Benar: Pilihan C</option>
-                        <option value={3}>Jawaban Benar: Pilihan D</option>
-                      </select>
+                      {appendQuestionForm.questionType === 'mcq' ? (
+                        <select
+                          value={appendQuestionForm.correctIndex}
+                          onChange={(e) =>
+                            setAppendQuestionForm({
+                              ...appendQuestionForm,
+                              correctIndex: Number(e.target.value)
+                            })
+                          }
+                          className="px-3 py-2 rounded-xl border bg-white font-bold"
+                        >
+                          <option value={0}>Jawaban Benar: Pilihan A</option>
+                          <option value={1}>Jawaban Benar: Pilihan B</option>
+                          <option value={2}>Jawaban Benar: Pilihan C</option>
+                          <option value={3}>Jawaban Benar: Pilihan D</option>
+                        </select>
+                      ) : (
+                        <span className="text-[11px] text-slate-600 font-semibold">
+                          Penilaian otomatis berbasis kecocokan kata kunci teknis.
+                        </span>
+                      )}
                       <button
                         type="submit"
                         className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold"
@@ -3700,7 +3835,7 @@ export default function App() {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="font-extrabold text-slate-900">
-                        + Buat Sesi Quiz Periodik Baru (Multi-Soal 10+ — Aziz Subarkah)
+                        + Buat Sesi Quiz Periodik Baru (Pilihan Ganda / Essay — Aziz Subarkah)
                       </p>
                       <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-[#9e0b24] font-extrabold text-[11px]">
                         Draf Terkumpul: {draftSessionQuestions.length} Soal
@@ -3759,7 +3894,7 @@ export default function App() {
                         {draftSessionQuestions.map((dq, idx) => (
                           <div key={dq.id} className="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-rose-100">
                             <span className="truncate">
-                              <strong>{idx + 1}.</strong> {dq.question}
+                              <strong>{idx + 1}. [{dq.type === 'essay' ? 'Essay' : 'MCQ'}]</strong> {dq.question}
                             </span>
                             <button
                               type="button"
@@ -3775,37 +3910,69 @@ export default function App() {
                       </div>
                     )}
 
-                    <input
-                      type="text"
-                      placeholder={`Pertanyaan ke-${draftSessionQuestions.length + 1}...`}
-                      value={newQuizForm.questionText}
-                      onChange={(e) => setNewQuizForm({ ...newQuizForm, questionText: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border"
-                    />
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                      <input type="text" placeholder="Pilihan A" value={newQuizForm.opt0} onChange={(e) => setNewQuizForm({ ...newQuizForm, opt0: e.target.value })} className="px-3 py-2 rounded-xl border" />
-                      <input type="text" placeholder="Pilihan B" value={newQuizForm.opt1} onChange={(e) => setNewQuizForm({ ...newQuizForm, opt1: e.target.value })} className="px-3 py-2 rounded-xl border" />
-                      <input type="text" placeholder="Pilihan C (opsional)" value={newQuizForm.opt2} onChange={(e) => setNewQuizForm({ ...newQuizForm, opt2: e.target.value })} className="px-3 py-2 rounded-xl border" />
-                      <input type="text" placeholder="Pilihan D (opsional)" value={newQuizForm.opt3} onChange={(e) => setNewQuizForm({ ...newQuizForm, opt3: e.target.value })} className="px-3 py-2 rounded-xl border" />
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                      <select
+                        value={newQuizForm.questionType}
+                        onChange={(e) => setNewQuizForm({ ...newQuizForm, questionType: e.target.value })}
+                        className="px-3 py-2 rounded-xl border bg-white font-bold"
+                      >
+                        <option value="mcq">Tipe Soal: Pilihan Ganda</option>
+                        <option value="essay">Tipe Soal: Essay</option>
+                      </select>
+                      <input
+                        type="text"
+                        placeholder={`Pertanyaan ke-${draftSessionQuestions.length + 1}...`}
+                        value={newQuizForm.questionText}
+                        onChange={(e) => setNewQuizForm({ ...newQuizForm, questionText: e.target.value })}
+                        className="md:col-span-2 px-3 py-2 rounded-xl border"
+                      />
                     </div>
+
+                    {newQuizForm.questionType === 'essay' ? (
+                      <input
+                        type="text"
+                        placeholder="Kata kunci penilaian essay (pisahkan koma, contoh: debubble, sheath fluid, focus calibration)"
+                        value={newQuizForm.keywordsText}
+                        onChange={(e) => setNewQuizForm({ ...newQuizForm, keywordsText: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border"
+                      />
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <input type="text" placeholder="Pilihan A" value={newQuizForm.opt0} onChange={(e) => setNewQuizForm({ ...newQuizForm, opt0: e.target.value })} className="px-3 py-2 rounded-xl border" />
+                        <input type="text" placeholder="Pilihan B" value={newQuizForm.opt1} onChange={(e) => setNewQuizForm({ ...newQuizForm, opt1: e.target.value })} className="px-3 py-2 rounded-xl border" />
+                        <input type="text" placeholder="Pilihan C (opsional)" value={newQuizForm.opt2} onChange={(e) => setNewQuizForm({ ...newQuizForm, opt2: e.target.value })} className="px-3 py-2 rounded-xl border" />
+                        <input type="text" placeholder="Pilihan D (opsional)" value={newQuizForm.opt3} onChange={(e) => setNewQuizForm({ ...newQuizForm, opt3: e.target.value })} className="px-3 py-2 rounded-xl border" />
+                      </div>
+                    )}
+
                     <textarea
                       rows={2}
-                      placeholder="Penjelasan / Pembahasan detail untuk soal ini..."
+                      placeholder={
+                        newQuizForm.questionType === 'essay'
+                          ? 'Model jawaban ideal & pembahasan teknis untuk soal essay ini...'
+                          : 'Penjelasan / Pembahasan detail untuk soal ini...'
+                      }
                       value={newQuizForm.explanation}
                       onChange={(e) => setNewQuizForm({ ...newQuizForm, explanation: e.target.value })}
                       className="w-full px-3 py-2 rounded-xl border"
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <select
-                        value={newQuizForm.correctIndex}
-                        onChange={(e) => setNewQuizForm({ ...newQuizForm, correctIndex: Number(e.target.value) })}
-                        className="px-3 py-2 rounded-xl border bg-white font-bold"
-                      >
-                        <option value={0}>Jawaban Benar: Pilihan A</option>
-                        <option value={1}>Jawaban Benar: Pilihan B</option>
-                        <option value={2}>Jawaban Benar: Pilihan C</option>
-                        <option value={3}>Jawaban Benar: Pilihan D</option>
-                      </select>
+                      {newQuizForm.questionType === 'mcq' ? (
+                        <select
+                          value={newQuizForm.correctIndex}
+                          onChange={(e) => setNewQuizForm({ ...newQuizForm, correctIndex: Number(e.target.value) })}
+                          className="px-3 py-2 rounded-xl border bg-white font-bold"
+                        >
+                          <option value={0}>Jawaban Benar: Pilihan A</option>
+                          <option value={1}>Jawaban Benar: Pilihan B</option>
+                          <option value={2}>Jawaban Benar: Pilihan C</option>
+                          <option value={3}>Jawaban Benar: Pilihan D</option>
+                        </select>
+                      ) : (
+                        <span className="text-[11px] text-slate-600 font-semibold">
+                          Soal essay dinilai otomatis dari kata kunci teknis yang tercantum.
+                        </span>
+                      )}
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
@@ -5405,7 +5572,7 @@ export default function App() {
                 type="button"
                 onClick={() => setForumFilter(cat)}
                 className={`px-2.5 py-1 rounded-full font-bold shrink-0 ${
-                  forumFilter === cat ? 'bg-[#c8102e] text-white' : 'bg-white text-slate-700 border border-rose-200'
+                  forumFilter === cat ? 'bg-[#c8102e] text-white' : 'bg-white text-slate-600 border border-rose-200'
                 }`}
               >
                 {cat}
@@ -5413,368 +5580,463 @@ export default function App() {
             ))}
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3 space-y-3 text-xs">
+          <div className="flex-1 overflow-y-auto p-3 space-y-3 text-xs bg-rose-50/20">
             {filteredForum.length === 0 ? (
-              <div className="p-4 rounded-2xl bg-rose-50/40 border border-rose-100 text-center text-slate-500 space-y-2">
-                <p className="font-bold text-slate-700">Belum ada riwayat percakapan privat.</p>
-                <p className="text-[11px]">Klik <strong>+ Tanya</strong> untuk memulai diskusi dengan Gemini AI &amp; Aziz Subarkah (Service Manager Dirui).</p>
+              <div className="p-4 rounded-2xl bg-white border border-rose-100 text-center space-y-2 text-slate-600">
+                <p className="font-bold text-slate-800">Belum ada diskusi privat Anda</p>
+                <p className="text-[11px]">
+                  Klik tombol <strong>+ Tanya</strong> di atas untuk memulai konsultasi teknis dengan Gemini AI &amp; Service Manager Dirui (Aziz Subarkah).
+                </p>
               </div>
             ) : (
-              filteredForum.map((fp) => {
-                const draftAtts = replyAttachments[fp.id] || [];
-                return (
-                  <div key={fp.id} className="rounded-2xl border border-rose-200/80 bg-rose-50/30 p-3 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="px-2 py-0.5 rounded bg-rose-100 text-[#9e0b24] font-extrabold text-[10px]">
-                        {fp.instrument}
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] text-slate-400">{fp.createdLabel || ''}</span>
-                        {isAdmin && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteForumPost(fp.id)}
-                            className="p-1 rounded bg-rose-100 text-[#c8102e]"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        )}
-                      </div>
+              filteredForum.map((post) => (
+                <div key={post.id} className="bg-white rounded-2xl p-3 border border-rose-200/80 space-y-2 shadow-sm">
+                  <div className="flex items-center justify-between gap-2 text-[10px]">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="px-2 py-0.5 rounded bg-rose-100 text-[#9e0b24] font-bold">{post.instrument}</span>
+                      <span className="text-slate-400">{post.createdLabel}</span>
                     </div>
-
-                    <div>
-                      <p className="font-extrabold text-slate-900">{fp.title}</p>
-                      {fp.body && <p className="text-[11px] text-slate-600 mt-0.5">{fp.body}</p>}
-                      {fp.authorLine && <p className="text-[10px] text-slate-400 mt-0.5">{fp.authorLine}</p>}
-                    </div>
-
-                    {fp.aiReply && (
-                      <div className="rounded-xl bg-white border border-rose-200 p-2.5 space-y-1">
-                        <div className="flex items-center justify-between">
-                          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[#9e0b24]">
-                            <Sparkles className="w-3 h-3" /> Gemini AI
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleTriggerAiReply(fp)}
-                            disabled={aiThinkingId === fp.id}
-                            className="text-[10px] font-bold text-[#c8102e] underline"
-                          >
-                            {aiThinkingId === fp.id ? 'Memproses...' : 'Ulang AI'}
-                          </button>
-                        </div>
-                        <p className="text-[11px] text-slate-700 leading-relaxed">{fp.aiReply}</p>
-                      </div>
-                    )}
-
-                    {(fp.replies || []).map((rep) => (
-                      <div key={rep.id} className="rounded-xl bg-white border border-rose-100 p-2 space-y-0.5">
-                        <div className="flex items-center justify-between text-[10px]">
-                          <span className="font-extrabold text-slate-800">{rep.authorName}</span>
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-slate-400">{rep.createdAt}</span>
-                            {isAdmin && (
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteReply(fp.id, rep.id)}
-                                className="text-[#c8102e] font-bold"
-                              >
-                                Hapus
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                        <p className="text-[11px] text-slate-700">{rep.text}</p>
-                      </div>
-                    ))}
-
-                    {draftAtts.length > 0 && (
-                      <div className="flex flex-wrap gap-1 text-[10px]">
-                        {draftAtts.map((att) => (
-                          <span key={att.id} className="px-2 py-0.5 rounded-full bg-rose-100 text-[#9e0b24] font-bold">
-                            {att.name}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    <div className="flex items-center gap-1.5 pt-1">
-                      <label className="w-8 h-8 rounded-full bg-rose-50 text-[#c8102e] flex items-center justify-center cursor-pointer border border-rose-200 shrink-0">
-                        <Paperclip className="w-3.5 h-3.5" />
-                        <input
-                          type="file"
-                          multiple
-                          accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"
-                          onChange={async (e) => {
-                            const files = Array.from(e.target.files || []);
-                            const loaded = await Promise.all(files.map(readFileAsAttachment));
-                            setReplyAttachments((prev) => ({
-                              ...prev,
-                              [fp.id]: [...(prev[fp.id] || []), ...loaded]
-                            }));
-                            e.target.value = '';
-                          }}
-                          className="hidden"
-                        />
-                      </label>
-                      <input
-                        type="text"
-                        value={replyDrafts[fp.id] || ''}
-                        onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [fp.id]: e.target.value }))}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleSendReply(fp.id);
-                          }
-                        }}
-                        placeholder="Tulis balasan..."
-                        className="flex-1 px-3 py-1.5 rounded-full border border-rose-200 bg-rose-50/50 text-[11px]"
-                      />
+                    {isAdmin && (
                       <button
                         type="button"
-                        onClick={() => handleSendReply(fp.id)}
-                        className="w-8 h-8 rounded-full bg-[#c8102e] text-white flex items-center justify-center shrink-0"
+                        onClick={() => handleDeleteForumPost(post.id)}
+                        className="p-1 rounded bg-rose-50 text-[#c8102e]"
+                        title="Hapus Riwayat"
                       >
-                        <Send className="w-3.5 h-3.5" />
+                        <Trash2 className="w-3 h-3" />
                       </button>
-                    </div>
+                    )}
                   </div>
-                );
-              })
+                  <h4 className="font-extrabold text-slate-900">{post.title}</h4>
+                  {post.body && <p className="text-slate-600">{post.body}</p>}
+                  <p className="text-[10px] text-slate-400">{post.authorLine}</p>
+
+                  {post.aiReply && (
+                    <div className="bg-amber-50 border border-amber-200/80 rounded-xl p-2.5 text-[11px] text-amber-950 space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-extrabold text-amber-800 inline-flex items-center gap-1">
+                          <Sparkles className="w-3 h-3" /> Gemini AI
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleTriggerAiReply(post)}
+                          disabled={aiThinkingId === post.id}
+                          className="text-[10px] font-bold text-[#c8102e] hover:underline"
+                        >
+                          {aiThinkingId === post.id ? '...' : 'Ulangi'}
+                        </button>
+                      </div>
+                      <p className="whitespace-pre-line">{post.aiReply}</p>
+                    </div>
+                  )}
+
+                  {(post.replies || []).length > 0 && (
+                    <div className="bg-rose-50/70 rounded-xl p-2 space-y-1.5 border border-rose-100">
+                      {post.replies.map((rep) => (
+                        <div key={rep.id} className="text-[11px] flex items-start justify-between gap-2">
+                          <div>
+                            <span className="font-bold text-[#9e0b24]">{rep.authorName} ({rep.authorRole}): </span>
+                            <span className="text-slate-700">{rep.text}</span>
+                          </div>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteReply(post.id, rep.id)}
+                              className="text-rose-400 hover:text-[#c8102e] shrink-0"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-1.5">
+                    <label className="p-2 rounded-xl border border-rose-200 bg-rose-50/60 text-[#c8102e] cursor-pointer shrink-0">
+                      <Paperclip className="w-3.5 h-3.5" />
+                      <input
+                        type="file"
+                        multiple
+                        accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.log"
+                        onChange={async (e) => {
+                          const files = Array.from(e.target.files || []);
+                          if (!files.length) return;
+                          const loaded = await Promise.all(files.map(readFileAsAttachment));
+                          setReplyAttachments((prev) => ({
+                            ...prev,
+                            [post.id]: [...(prev[post.id] || []), ...loaded]
+                          }));
+                          e.target.value = '';
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+                    <input
+                      type="text"
+                      value={replyDrafts[post.id] || ''}
+                      onChange={(e) => setReplyDrafts({ ...replyDrafts, [post.id]: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleSendReply(post.id);
+                        }
+                      }}
+                      placeholder="Balas chat..."
+                      className="flex-1 px-2.5 py-1.5 rounded-xl border bg-rose-50/40 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleSendReply(post.id)}
+                      className="p-2 rounded-xl bg-[#c8102e] text-white shrink-0"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))
             )}
           </div>
         </div>
       )}
 
+      {!isDesktopMode && (
+        <nav className="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-rose-200/80 z-30">
+          <div className="max-w-md mx-auto grid grid-cols-4 py-1.5 px-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeNav === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveNav(item.id)}
+                  className={`flex flex-col items-center py-1 text-[10px] font-bold ${
+                    active ? 'text-[#c8102e]' : 'text-slate-400'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 mb-0.5" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+
       {showToolModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-3xl p-5 w-full max-w-lg max-h-[90vh] overflow-y-auto space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold">{editingToolId ? 'Edit Produk Marketplace' : 'Tambah Produk Marketplace'}</h3>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!requireAdmin()) return;
+              const id = editingToolId || `mp-${Date.now()}`;
+              const payload = {
+                id,
+                group: toolForm.group,
+                model: toolForm.model.trim() || 'DIRUI',
+                name: toolForm.name.trim(),
+                subtitle: toolForm.subtitle.trim() || 'DIRUI IVD System',
+                throughput: toolForm.throughput.trim() || '-',
+                reagentName: toolForm.reagentName.trim() || '-',
+                specsSummary: toolForm.specsSummary.trim() || '-',
+                priceNote: toolForm.priceNote.trim() || 'Hubungi Tim / Inquiry',
+                toolPhotoUrl: toolForm.toolPhotoUrl || '',
+                reagentPhotoUrl: toolForm.reagentPhotoUrl || '',
+                docName: toolForm.docName.trim()
+              };
+
+              setTools((prev) =>
+                editingToolId ? prev.map((it) => (it.id === id ? payload : it)) : [payload, ...prev]
+              );
+              recordAdminActivity(`${editingToolId ? 'Edit' : 'Tambah'} produk ${payload.name}`);
+              setShowToolModal(false);
+              setEditingToolId(null);
+
+              setDoc(
+                doc(db, 'portal_tools', id),
+                {
+                  ...payload,
+                  toolPhotoUrl: payload.toolPhotoUrl.length < 220000 ? payload.toolPhotoUrl : '',
+                  reagentPhotoUrl: payload.reagentPhotoUrl.length < 220000 ? payload.reagentPhotoUrl : ''
+                },
+                { merge: true }
+              ).catch(() => {});
+            }}
+            className="bg-white rounded-3xl p-5 w-full max-w-md space-y-3 text-xs max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex justify-between items-center">
+              <h3 className="font-extrabold text-sm">
+                {editingToolId ? 'Edit Produk Marketplace' : 'Tambah Produk Alat & Reagen'}
+              </h3>
               <button type="button" onClick={() => setShowToolModal(false)}>
-                <X className="w-5 h-5 text-slate-400" />
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!requireAdmin() || !toolForm.name.trim()) return;
-                const payload = {
-                  group: toolForm.group,
-                  model: toolForm.model.trim() || 'DIRUI',
-                  name: toolForm.name.trim(),
-                  subtitle: toolForm.subtitle.trim(),
-                  throughput: toolForm.throughput.trim(),
-                  reagentName: toolForm.reagentName.trim(),
-                  specsSummary: toolForm.specsSummary.trim(),
-                  priceNote: toolForm.priceNote.trim() || 'Hubungi Tim / Inquiry',
-                  toolPhotoUrl: toolForm.toolPhotoUrl || '',
-                  reagentPhotoUrl: toolForm.reagentPhotoUrl || '',
-                  docName: toolForm.docName.trim() || `${toolForm.name.trim().replace(/\s+/g, '_')}.pdf`
-                };
-                if (editingToolId) {
-                  setTools((prev) => prev.map((it) => (it.id === editingToolId ? { ...it, ...payload } : it)));
-                  recordAdminActivity(`Edit produk ${payload.name}`);
-                  setDoc(doc(db, 'portal_tools', editingToolId), payload, { merge: true }).catch(() => {});
-                } else {
-                  const id = `mp-${Date.now()}`;
-                  setTools((prev) => [{ id, ...payload }, ...prev]);
-                  recordAdminActivity(`Tambah produk ${payload.name}`);
-                  setDoc(doc(db, 'portal_tools', id), payload).catch(() => {});
-                }
-                setShowToolModal(false);
-              }}
-              className="space-y-2.5 text-xs"
-            >
-              <div className="grid grid-cols-2 gap-2">
-                <select value={toolForm.group} onChange={(e) => setToolForm({ ...toolForm, group: e.target.value })} className="px-3 py-2 rounded-xl border bg-white font-bold">
-                  {TOOL_TYPES.map((tp) => <option key={tp} value={tp}>{tp}</option>)}
-                </select>
-                <input type="text" placeholder="Model (contoh: BF-6900)" value={toolForm.model} onChange={(e) => setToolForm({ ...toolForm, model: e.target.value })} className="px-3 py-2 rounded-xl border" />
-              </div>
-              <input type="text" required placeholder="Nama Alat / Produk" value={toolForm.name} onChange={(e) => setToolForm({ ...toolForm, name: e.target.value })} className="w-full px-3 py-2 rounded-xl border" />
-              <input type="text" placeholder="Deskripsi Singkat" value={toolForm.subtitle} onChange={(e) => setToolForm({ ...toolForm, subtitle: e.target.value })} className="w-full px-3 py-2 rounded-xl border" />
-              <div className="grid grid-cols-2 gap-2">
-                <input type="text" placeholder="Kapasitas (contoh: 90 tes/jam)" value={toolForm.throughput} onChange={(e) => setToolForm({ ...toolForm, throughput: e.target.value })} className="px-3 py-2 rounded-xl border" />
-                <input type="text" placeholder="Nama Reagen Kompatibel" value={toolForm.reagentName} onChange={(e) => setToolForm({ ...toolForm, reagentName: e.target.value })} className="px-3 py-2 rounded-xl border" />
-              </div>
-              <input type="text" placeholder="Ringkasan Spesifikasi" value={toolForm.specsSummary} onChange={(e) => setToolForm({ ...toolForm, specsSummary: e.target.value })} className="w-full px-3 py-2 rounded-xl border" />
-
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <label className="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/50 font-bold text-[#c8102e] flex items-center justify-center gap-1.5 cursor-pointer">
-                  <ImageIcon className="w-4 h-4" />
-                  <span className="truncate">{toolForm.toolPhotoUrl ? 'Ganti Foto Alat' : 'Upload Foto Alat'}</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={async (e) => {
-                      const f = e.target.files?.[0];
-                      if (!f) return;
-                      const comp = await compressPhoto(f, 520, 0.75);
-                      setToolForm((prev) => ({ ...prev, toolPhotoUrl: comp }));
-                      e.target.value = '';
-                    }}
-                    className="hidden"
-                  />
-                </label>
-
-                <label className="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/50 font-bold text-[#c8102e] flex items-center justify-center gap-1.5 cursor-pointer">
-                  <ImageIcon className="w-4 h-4" />
-                  <span className="truncate">{toolForm.reagentPhotoUrl ? 'Ganti Foto Reagen' : 'Upload Foto Reagen'}</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={async (e) => {
-                      const f = e.target.files?.[0];
-                      if (!f) return;
-                      const comp = await compressPhoto(f, 520, 0.75);
-                      setToolForm((prev) => ({ ...prev, reagentPhotoUrl: comp }));
-                      e.target.value = '';
-                    }}
-                    className="hidden"
-                  />
-                </label>
-              </div>
-
-              <button type="submit" className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">
-                {editingToolId ? 'Simpan Perubahan Produk' : 'Simpan Produk'}
-              </button>
-            </form>
-          </div>
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={toolForm.group}
+                onChange={(e) => setToolForm({ ...toolForm, group: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border bg-white font-bold"
+              >
+                {TOOL_TYPES.map((tp) => <option key={tp} value={tp}>{tp}</option>)}
+              </select>
+              <input
+                type="text"
+                placeholder="Model (misal: BF-6900)"
+                value={toolForm.model}
+                onChange={(e) => setToolForm({ ...toolForm, model: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border"
+              />
+            </div>
+            <input
+              type="text"
+              required
+              placeholder="Nama Alat (misal: DIRUI BF-6900)"
+              value={toolForm.name}
+              onChange={(e) => setToolForm({ ...toolForm, name: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border"
+            />
+            <input
+              type="text"
+              placeholder="Subjudul / Metode"
+              value={toolForm.subtitle}
+              onChange={(e) => setToolForm({ ...toolForm, subtitle: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border"
+            />
+            <input
+              type="text"
+              placeholder="Kapasitas / Throughput (misal: 90 tes/jam)"
+              value={toolForm.throughput}
+              onChange={(e) => setToolForm({ ...toolForm, throughput: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border"
+            />
+            <input
+              type="text"
+              placeholder="Nama Paket Reagen"
+              value={toolForm.reagentName}
+              onChange={(e) => setToolForm({ ...toolForm, reagentName: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border"
+            />
+            <textarea
+              rows={2}
+              placeholder="Ringkasan Spesifikasi Utama..."
+              value={toolForm.specsSummary}
+              onChange={(e) => setToolForm({ ...toolForm, specsSummary: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <label className="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/50 font-bold text-[#c8102e] text-center cursor-pointer">
+                {toolForm.toolPhotoUrl ? '✓ Foto Alat Siap' : '+ Upload Foto Alat'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    const dataUrl = await compressPhoto(f, 520, 0.78);
+                    setToolForm((prev) => ({ ...prev, toolPhotoUrl: dataUrl }));
+                    e.target.value = '';
+                  }}
+                  className="hidden"
+                />
+              </label>
+              <label className="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/50 font-bold text-[#c8102e] text-center cursor-pointer">
+                {toolForm.reagentPhotoUrl ? '✓ Foto Reagen Siap' : '+ Upload Foto Reagen'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    const dataUrl = await compressPhoto(f, 520, 0.78);
+                    setToolForm((prev) => ({ ...prev, reagentPhotoUrl: dataUrl }));
+                    e.target.value = '';
+                  }}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">
+              Simpan Produk
+            </button>
+          </form>
         </div>
       )}
 
       {showAskModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-3xl p-5 w-full max-w-md space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold">Buat Pertanyaan / Diskusi</h3>
+          <form onSubmit={handleCreateQuestion} className="bg-white rounded-3xl p-5 w-full max-w-sm space-y-3 text-xs">
+            <div className="flex justify-between items-center">
+              <h3 className="font-extrabold text-sm">Tanya Tim &amp; Gemini AI</h3>
               <button type="button" onClick={() => setShowAskModal(false)}>
-                <X className="w-5 h-5 text-slate-400" />
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <form onSubmit={handleCreateQuestion} className="space-y-2.5 text-xs">
-              <div className="grid grid-cols-2 gap-2">
-                <select value={askCategory} onChange={(e) => setAskCategory(e.target.value)} className="px-3 py-2 rounded-xl border bg-white font-bold">
-                  <option value="Urinalysis">Urinalysis</option>
-                  <option value="Hematology">Hematology</option>
-                  <option value="Chemistry">Chemistry</option>
-                </select>
-                <input type="text" required placeholder="Seri Alat (misal: FUS-3000P)" value={askInstrument} onChange={(e) => setAskInstrument(e.target.value)} className="px-3 py-2 rounded-xl border" />
-              </div>
-              <input type="text" required placeholder="Judul Pertanyaan / Error Code" value={askTitle} onChange={(e) => setAskTitle(e.target.value)} className="w-full px-3 py-2 rounded-xl border" />
-              <textarea rows={3} placeholder="Jelaskan kondisi alat, QC, atau kalibrasi..." value={askBody} onChange={(e) => setAskBody(e.target.value)} className="w-full px-3 py-2 rounded-xl border" />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                placeholder="Alat (FUS-3000P)"
+                value={askInstrument}
+                onChange={(e) => setAskInstrument(e.target.value)}
+                className="px-3 py-2 rounded-xl border"
+              />
+              <select
+                value={askCategory}
+                onChange={(e) => setAskCategory(e.target.value)}
+                className="px-3 py-2 rounded-xl border bg-white"
+              >
+                <option value="Urinalysis">Urinalysis</option>
+                <option value="Hematology">Hematology</option>
+                <option value="Chemistry">Chemistry</option>
+              </select>
+            </div>
+            <input
+              type="text"
+              required
+              placeholder="Judul Pertanyaan"
+              value={askTitle}
+              onChange={(e) => setAskTitle(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border"
+            />
+            <textarea
+              rows={3}
+              placeholder="Detail kendala atau error code..."
+              value={askBody}
+              onChange={(e) => setAskBody(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border"
+            />
 
-              <div className="space-y-1.5">
-                <label className="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/50 font-bold text-[#c8102e] inline-flex items-center gap-1.5 cursor-pointer">
-                  <Paperclip className="w-3.5 h-3.5" />
-                  <span>Lampirkan Foto / Dokumen</span>
-                  <input
-                    type="file"
-                    multiple
-                    accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"
-                    onChange={async (e) => {
-                      const files = Array.from(e.target.files || []);
-                      const loaded = await Promise.all(files.map(readFileAsAttachment));
-                      setAskAttachments((prev) => [...prev, ...loaded]);
-                      e.target.value = '';
-                    }}
-                    className="hidden"
-                  />
-                </label>
-                {askAttachments.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {askAttachments.map((att) => (
-                      <span key={att.id} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-100 text-[#9e0b24] font-bold">
-                        {att.name}
-                        <button
-                          type="button"
-                          onClick={() => setAskAttachments((prev) => prev.filter((x) => x.id !== att.id))}
-                          className="text-[#c8102e]"
-                        >
-                          &times;
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
+            <div className="space-y-2">
+              <label className="w-full px-3 py-2 rounded-xl border border-dashed border-rose-300 bg-rose-50/60 font-bold text-[#c8102e] flex items-center justify-center gap-1.5 cursor-pointer">
+                <Paperclip className="w-4 h-4" />
+                <span>Lampirkan Gambar atau File (Log / PDF / Foto)</span>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.log"
+                  onChange={async (e) => {
+                    const files = Array.from(e.target.files || []);
+                    if (!files.length) return;
+                    const loaded = await Promise.all(files.map(readFileAsAttachment));
+                    setAskAttachments((prev) => [...prev, ...loaded]);
+                    e.target.value = '';
+                  }}
+                  className="hidden"
+                />
+              </label>
 
-              <button type="submit" disabled={creatingQuestion} className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">
-                {creatingQuestion ? 'Memproses Gemini AI...' : 'Kirim Pertanyaan'}
-              </button>
-            </form>
-          </div>
+              {askAttachments.length > 0 && (
+                <div className="space-y-1">
+                  {askAttachments.map((att) => (
+                    <div key={att.id} className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-100">
+                      <span className="truncate font-semibold text-slate-700">{att.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => setAskAttachments((prev) => prev.filter((a) => a.id !== att.id))}
+                        className="text-rose-500 font-bold"
+                      >
+                        Hapus
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={creatingQuestion}
+              className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-bold flex items-center justify-center gap-1.5"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>{creatingQuestion ? 'Mengirim...' : 'Kirim & Dapatkan Jawaban AI'}</span>
+            </button>
+          </form>
         </div>
       )}
 
       {showAuthModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-3xl p-5 w-full max-w-md space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold">{authMode === 'login' ? 'Masuk Akun' : 'Daftar Akun Baru'}</h3>
+          <form onSubmit={handleAuthSubmit} className="bg-white rounded-3xl p-5 w-full max-w-sm space-y-3 text-xs">
+            <div className="flex justify-between items-center">
+              <h3 className="font-extrabold text-sm">
+                {authMode === 'login' ? 'Masuk DIRUI Assistant' : 'Daftar Akun Baru'}
+              </h3>
               <button type="button" onClick={() => setShowAuthModal(false)}>
-                <X className="w-5 h-5 text-slate-400" />
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="flex gap-2 text-xs">
-              <button type="button" onClick={() => { setAuthMode('login'); setAuthMsg(''); }} className={`flex-1 py-2 rounded-xl font-bold ${authMode === 'login' ? 'bg-[#c8102e] text-white' : 'bg-rose-50'}`}>
-                Masuk
-              </button>
-              <button type="button" onClick={() => { setAuthMode('register'); setAuthMsg(''); }} className={`flex-1 py-2 rounded-xl font-bold ${authMode === 'register' ? 'bg-[#c8102e] text-white' : 'bg-rose-50'}`}>
-                Daftar
-              </button>
-            </div>
-            {authMsg && <p className="text-xs font-bold text-[#c8102e]">{authMsg}</p>}
-            <form onSubmit={handleAuthSubmit} className="space-y-2.5 text-xs">
-              {authMode === 'register' && (
-                <>
-                  <input type="text" required placeholder="Nama Lengkap" value={regName} onChange={(e) => setRegName(e.target.value)} className="w-full px-3 py-2 rounded-xl border" />
-                  <input type="text" placeholder="Instansi / RS / PT" value={regCompany} onChange={(e) => setRegCompany(e.target.value)} className="w-full px-3 py-2 rounded-xl border" />
-                  <select value={regCity} onChange={(e) => setRegCity(e.target.value)} className="w-full px-3 py-2 rounded-xl border bg-white font-semibold">
-                    {INDONESIA_REGIONS.map((region) => (
-                      <option key={region} value={region}>{region}</option>
-                    ))}
-                  </select>
-                  <select value={regRole} onChange={(e) => setRegRole(e.target.value)} className="w-full px-3 py-2 rounded-xl border bg-white font-semibold">
-                    <option value="Teknisi">Teknisi</option>
-                    <option value="Distributor Partner">Distributor Partner</option>
-                    <option value="ATLM">ATLM</option>
-                    <option value="User Other">User Other</option>
-                  </select>
-                </>
-              )}
-              <input type="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-3 py-2 rounded-xl border" />
-              <input type="password" required placeholder="Password (min. 6 karakter)" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full px-3 py-2 rounded-xl border" />
-              <button type="submit" className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">
-                {authMode === 'login' ? 'Masuk' : 'Daftar & Simpan'}
-              </button>
-            </form>
-          </div>
+            {authMsg && <p className="p-2 rounded-xl bg-rose-50 text-[#c8102e] font-semibold">{authMsg}</p>}
+            {authMode === 'register' && (
+              <>
+                <input
+                  type="text"
+                  required
+                  placeholder="Nama Lengkap"
+                  value={regName}
+                  onChange={(e) => setRegName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border"
+                />
+                <input
+                  type="text"
+                  required
+                  placeholder="Nama Instansi / RS / PT"
+                  value={regCompany}
+                  onChange={(e) => setRegCompany(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border"
+                />
+                <select
+                  value={regCity}
+                  onChange={(e) => setRegCity(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border bg-white font-semibold"
+                >
+                  {INDONESIA_REGIONS.map((region) => (
+                    <option key={region} value={region}>{region}</option>
+                  ))}
+                </select>
+                <select
+                  value={regRole}
+                  onChange={(e) => setRegRole(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border bg-white font-semibold"
+                >
+                  <option value="Teknisi">Teknisi</option>
+                  <option value="Distributor Partner">Distributor Partner</option>
+                  <option value="ATLM">ATLM</option>
+                  <option value="User Other">User Other</option>
+                </select>
+              </>
+            )}
+            <input
+              type="email"
+              required
+              placeholder="Email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border"
+            />
+            <input
+              type="password"
+              required
+              minLength={6}
+              placeholder="Password (min. 6 karakter)"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border"
+            />
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-bold">
+              {authMode === 'login' ? 'Masuk' : 'Buat Akun'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}
+              className="w-full text-center font-bold text-[#c8102e]"
+            >
+              {authMode === 'login' ? 'Belum punya akun? Daftar sekarang' : 'Sudah punya akun? Masuk'}
+            </button>
+          </form>
         </div>
       )}
-
-      <nav className="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-rose-200 px-2 py-2 z-30">
-        <div className={`w-full mx-auto flex items-center justify-around ${isDesktopMode ? 'max-w-3xl' : 'max-w-md'}`}>
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = activeNav === item.id || (item.id === 'home' && activeNav === 'module_page');
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveNav(item.id)}
-                className={`relative flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-bold transition ${
-                  active ? 'text-[#c8102e] bg-rose-50/90' : 'text-slate-500 hover:text-[#c8102e]'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
     </div>
   );
 }
