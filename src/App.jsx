@@ -503,11 +503,11 @@ const GUEST_PROFILE = {
 
 const MANAGER_PROFILE = {
   fullName: 'Aziz Subarkah',
-  role: 'Service Manager',
+  role: 'Service Engineer',
   company: 'PT DIRUI Indonesia',
   city: 'DKI Jakarta - Jakarta Timur (Cakung)',
   phone: '+62 822-1892-4300',
-  bio: 'Service Manager & Administrator DIRUI Assistant.',
+  bio: 'Service Engineer & Administrator DIRUI Assistant.',
   photoUrl: '',
   photoUpdatedAt: 0,
   email: 'aziz@dirui.com.cn'
@@ -559,7 +559,7 @@ const INITIAL_TOOLS = [
 ];
 
 const INITIAL_USERS = [
-  { id: 'u-1', fullName: 'Aziz Subarkah', role: 'Service Manager', company: 'PT DIRUI Indonesia', city: 'DKI Jakarta - Jakarta Timur (Cakung)', email: 'aziz@dirui.com.cn' },
+  { id: 'u-1', fullName: 'Aziz Subarkah', role: 'Service Engineer', company: 'PT DIRUI Indonesia', city: 'DKI Jakarta - Jakarta Timur (Cakung)', email: 'aziz@dirui.com.cn' },
   { id: 'u-2', fullName: 'Budi Santoso', role: 'Teknisi', company: 'PT Medika Nusantara', city: 'Jawa Barat - Bandung', email: 'budi.teknisi@example.com' },
   { id: 'u-3', fullName: 'Rina Marlina', role: 'ATLM', company: 'RSUD Wilayah Timur', city: 'Sulawesi Selatan - Makassar', email: 'rina.atlm@example.com' },
   { id: 'u-4', fullName: 'Hendro Wijaya', role: 'Distributor Partner', company: 'PT Mitra Diagnostik', city: 'Jawa Timur - Surabaya', email: 'hendro.partner@example.com' }
@@ -776,7 +776,7 @@ async function askGeminiAssistant({ title, body, instrument, category, attachmen
     '';
 
   const attachmentNames = attachments.map((a) => `${a.name} (${a.kind})`).join(', ');
-  const promptText = `Anda adalah Asisten Teknis IVD DIRUI Assistant yang membantu Aziz Subarkah (Service Manager Dirui), Teknisi, ATLM, dan Distributor Partner di Indonesia.
+  const promptText = `Anda adalah Asisten Teknis IVD DIRUI Assistant yang membantu Aziz Subarkah (Service Engineer Dirui), Teknisi, ATLM, dan Distributor Partner di Indonesia.
 Jawablah secara praktis, terstruktur, dan ringkas dalam Bahasa Indonesia.
 Kategori: ${category}
 Seri Alat: ${instrument}
@@ -817,9 +817,9 @@ ${attachmentNames ? `Lampiran yang dikirim user: ${attachmentNames}` : ''}`;
 
   const combined = `${title} ${body} ${instrument} ${category}`.toLowerCase();
   if (combined.includes('e-312') || combined.includes('debubble') || combined.includes('sheath')) {
-    return `Analisis awal (${instrument}): Cek sambungan Sheath Fluid & selang aliran, jalankan Debubble 2x dari menu Maintenance, tunggu 3 menit, lalu jalankan ulang Focus Calibration dan kontrol harian sebelum konfirmasi lanjutan dengan Aziz Subarkah (Service Manager Dirui).`;
+    return `Analisis awal (${instrument}): Cek sambungan Sheath Fluid & selang aliran, jalankan Debubble 2x dari menu Maintenance, tunggu 3 menit, lalu jalankan ulang Focus Calibration dan kontrol harian sebelum konfirmasi lanjutan dengan Aziz Subarkah (Service Engineer Dirui).`;
   }
-  return `Respons otomatis Gemini AI (${instrument} • ${category}): Catat pesan error/gejala lengkap, cek status reagen/fluida, daya/grounding, serta lampirkan foto layar atau dokumen log bila ada agar tim teknis & Aziz Subarkah (Service Manager Dirui) dapat memberi tindak lanjut cepat.`;
+  return `Respons otomatis Gemini AI (${instrument} • ${category}): Catat pesan error/gejala lengkap, cek status reagen/fluida, daya/grounding, serta lampirkan foto layar atau dokumen log bila ada agar tim teknis & Aziz Subarkah (Service Engineer Dirui) dapat memberi tindak lanjut cepat.`;
 }
 
 function DigitalClock({ lang = 'id', compact = false }) {
@@ -1369,7 +1369,7 @@ export default function App() {
     if (!isAdmin) {
       setAuthMode('login');
       setShowAuthModal(true);
-      setAuthMsg('Hanya Aziz Subarkah (Service Manager Dirui) yang dapat mengelola/mengunggah konten.');
+      setAuthMsg('Hanya Aziz Subarkah (Service Engineer Dirui) yang dapat mengelola/mengunggah konten.');
       return false;
     }
     return true;
@@ -1843,7 +1843,7 @@ export default function App() {
           score,
           issuedDate,
           issuerName: 'Aziz Subarkah',
-          issuerTitle: 'Service Manager — DIRUI'
+          issuerTitle: 'Service Engineer — DIRUI'
         }
       : null;
 
@@ -2026,7 +2026,7 @@ export default function App() {
     if (!isAdmin) {
       setAuthMode('login');
       setShowAuthModal(true);
-      setAuthMsg('Hanya Aziz Subarkah (Service Manager Dirui) yang dapat mengunggah file Excel Error Code.');
+      setAuthMsg('Hanya Aziz Subarkah (Service Engineer Dirui) yang dapat mengunggah file Excel Error Code.');
       setErrorImportMsg('Akses ditolak: login sebagai admin (aziz@dirui.com.cn) untuk import Excel.');
       e.target.value = '';
       return;
@@ -2528,8 +2528,8 @@ export default function App() {
                 ...fallback,
                 ...snap.data(),
                 role: isOwner
-                  ? 'Service Manager'
-                  : snap.data().role === 'Service Manager' || snap.data().role === 'Administrator'
+                  ? 'Service Engineer'
+                  : snap.data().role === 'Service Engineer' || snap.data().role === 'Administrator'
                   ? 'Teknisi'
                   : (snap.data().role || 'Teknisi'),
                 photoUpdatedAt: snap.data().photoUpdatedAt || Date.now()
@@ -2971,8 +2971,8 @@ export default function App() {
     const stamp = Date.now();
     const isOwner = ADMIN_EMAILS.includes((currentUser?.email || profileDraft.email || '').trim().toLowerCase());
     const safeRole = isOwner
-      ? 'Service Manager'
-      : profileDraft.role === 'Service Manager' || profileDraft.role === 'Administrator'
+      ? 'Service Engineer'
+      : profileDraft.role === 'Service Engineer' || profileDraft.role === 'Administrator'
       ? 'Teknisi'
       : (profileDraft.role || 'Teknisi');
 
@@ -3012,7 +3012,7 @@ export default function App() {
     const cleanEmail = email.trim();
     const cleanName = regName.trim() || cleanEmail.split('@')[0] || 'User DIRUI';
     const isOwner = ADMIN_EMAILS.includes(cleanEmail.toLowerCase());
-    const safeRole = isOwner ? 'Service Manager' : regRole;
+    const safeRole = isOwner ? 'Service Engineer' : regRole;
 
     try {
       if (authMode === 'login') {
@@ -3363,7 +3363,7 @@ export default function App() {
             <div className="flex items-center gap-2 text-xs">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#7a071b]/70 border border-white/15">
                 <ShieldCheck className="w-3.5 h-3.5 text-pink-200" />
-                <span>{t.creatorPrefix} <strong>{MANAGER_PROFILE.fullName}</strong> (Service Manager Dirui)</span>
+                <span>{t.creatorPrefix} <strong>{MANAGER_PROFILE.fullName}</strong> (Service Engineer Dirui)</span>
               </span>
               {isAdmin && (
                 <span className="px-2.5 py-1 rounded-full bg-white/20 border border-white/30 text-white font-bold text-[11px]">
@@ -3714,7 +3714,7 @@ export default function App() {
                       Sesi Quiz Upgrade Knowledge &amp; Sertifikat
                     </h2>
                     <p className="text-xs text-slate-500">
-                      Mendukung soal Pilihan Ganda maupun Essay dengan pembahasan teknis detail setelah submit. Hasil privat antara peserta &amp; Service Manager Dirui (Aziz Subarkah).
+                      Mendukung soal Pilihan Ganda maupun Essay dengan pembahasan teknis detail setelah submit. Hasil privat antara peserta &amp; Service Engineer Dirui (Aziz Subarkah).
                     </p>
                   </div>
                   <span className="px-3 py-1 rounded-full bg-rose-100 text-[#9e0b24] font-extrabold">
@@ -5253,7 +5253,7 @@ export default function App() {
                 </button>
                 <div>
                   <h2 className="text-base font-extrabold text-slate-900">Kelola Konten, Video &amp; Pengguna</h2>
-                  <p className="text-xs text-slate-500">{t.creatorPrefix} {MANAGER_PROFILE.fullName} (Service Manager Dirui)</p>
+                  <p className="text-xs text-slate-500">{t.creatorPrefix} {MANAGER_PROFILE.fullName} (Service Engineer Dirui)</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -5536,7 +5536,7 @@ export default function App() {
                   onChange={(e) => setProfileDraft({ ...profileDraft, role: e.target.value })}
                   className="px-3 py-2 rounded-xl border bg-white font-semibold"
                 >
-                  {isAdmin && <option value="Service Manager">Service Manager</option>}
+                  {isAdmin && <option value="Service Engineer">Service Engineer</option>}
                   <option value="Teknisi">Teknisi</option>
                   <option value="Distributor Partner">Distributor Partner</option>
                   <option value="ATLM">ATLM</option>
@@ -5813,7 +5813,7 @@ export default function App() {
               <div className="p-4 rounded-2xl bg-rose-50/60 border border-rose-100 text-center text-slate-500 space-y-2">
                 <p className="font-bold text-slate-700">Belum ada riwayat tanya jawab untuk akun/sesi ini.</p>
                 <p className="text-[11px]">
-                  Setiap pertanyaan &amp; balasan bersifat privat antara Anda dan Service Manager Dirui (Aziz Subarkah).
+                  Setiap pertanyaan &amp; balasan bersifat privat antara Anda dan Service Engineer Dirui (Aziz Subarkah).
                 </p>
                 <button
                   type="button"
