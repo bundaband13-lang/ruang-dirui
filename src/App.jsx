@@ -3,11 +3,11 @@ import * as XLSX from 'xlsx';
 import {
   Search, Share2, Check, Plus, Trash2, Edit3, Upload,
   User, LogOut, MapPin, ShieldCheck, MessageSquare,
-  Home, FlaskConical, FolderOpen, X, Send, GraduationCap,
+  Home, FlaskConical, X, Send, GraduationCap,
   FileText, Presentation, LayoutGrid, Calendar, Image as ImageIcon,
-  Clock, Video, ArrowLeft, Download, Sparkles,
+  ArrowLeft, Download, Sparkles,
   Paperclip, ChevronRight, SlidersHorizontal, RefreshCw, Gauge,
-  Monitor, Smartphone, Bell, Eye, Play, ExternalLink, Package, Wrench
+  Monitor, Smartphone, Eye, ExternalLink, Package, Wrench
 } from 'lucide-react';
 import {
   onAuthStateChanged,
@@ -44,6 +44,7 @@ const FORUM_CHANNEL_NAME = 'dirui_forum_sync_v2';
 
 const WA_TEAM_NUMBER = '6282218924300';
 const TEAM_EMAIL = 'aziz@dirui.com.cn';
+const ADMIN_EMAILS = ['aziz@dirui.com.cn'];
 
 const WEEKLY_MOTIVATION_QUOTES = [
   'Presisi di setiap langkah servis menjaga kepercayaan klinis rumah sakit dan laboratorium.',
@@ -63,8 +64,10 @@ const INITIAL_ERROR_CODES = [
     code: '6-63',
     alarmLevel: 'Stop level',
     alarmMessage: 'Sampling syringe motor sensor fault.',
-    cause: 'Gangguan pada sampling syringe motor, kabel motor/soket longgar atau pseudo soldering, chip U19 atau U1(MCU) pada drive board bermasalah, atau zero position optocoupler error.',
-    action: '1. Masuk ke debugging software: [Menu] - [Overall Machine] - [Mechanical Test] - [Probe & Optocoupler], klik [Mechanical Resetting], lalu amati operasi sampling syringe motor.\n2. Jika motor gagal jalan, cek kabel motor & soket terkait dari pseudo soldering/kerusakan; periksa chip U19 dan U1(MCU) pada drive board.\n3. Halangi celah zero point optocoupler motor dengan benda lalu amati indikator DS85 dekat PCB J5 (tidak terhalang = menyala, terhalang = mati). Jika status zero position optocoupler error, ganti zero position optocoupler.',
+    cause:
+      'Gangguan pada sampling syringe motor, kabel motor/soket longgar atau pseudo soldering, chip U19 atau U1(MCU) pada drive board bermasalah, atau zero position optocoupler error.',
+    action:
+      '1. Masuk ke debugging software: [Menu] - [Overall Machine] - [Mechanical Test] - [Probe & Optocoupler], klik [Mechanical Resetting], lalu amati operasi sampling syringe motor.\n2. Jika motor gagal jalan, cek kabel motor & soket terkait dari pseudo soldering/kerusakan; periksa chip U19 dan U1(MCU) pada drive board.\n3. Halangi celah zero point optocoupler motor dengan benda lalu amati indikator DS85 dekat PCB J5 (tidak terhalang = menyala, terhalang = mati). Jika status zero position optocoupler error, ganti zero position optocoupler.',
     fieldActions: []
   },
   {
@@ -74,18 +77,22 @@ const INITIAL_ERROR_CODES = [
     code: '6-71',
     alarmLevel: 'Partial stop level',
     alarmMessage: 'Diluent buffer bottle filling timeout.',
-    cause: 'Status [Diluent buffer bottle float] tidak sesuai level cairan, kabel/soket float atau chip U32/U1(MCU) pada drive board bermasalah, float error, atau tekanan gas / pipeline pengisian diluent buffer bottle kurang tepat.',
-    action: '1. Masuk ke debugging software: [Menu] - [Overall Machine] - [Switch Status], lalu cek apakah status [Diluent buffer bottle float] sesuai dengan level cairan di diluent buffer bottle.\n2. Jika tidak sesuai, cek kabel float & soketnya serta chip U32 dan U1(MCU) pada drive board. Saat float mengapung, indikator DS95 dekat J37 harus menyala; saat turun, DS95 harus mati. Jika float error, ganti float.\n3. Jika status sudah sesuai namun hardware di poin 2 normal, cek [Menu] - [Overall Machine] - [Basic Status] untuk memastikan tekanan gas benar dan pipeline pengisian diluent buffer bottle terpasang baik.',
+    cause:
+      'Status [Diluent buffer bottle float] tidak sesuai level cairan, kabel/soket float atau chip U32/U1(MCU) pada drive board bermasalah, float error, atau tekanan gas / pipeline pengisian diluent buffer bottle kurang tepat.',
+    action:
+      '1. Masuk ke debugging software: [Menu] - [Overall Machine] - [Switch Status], lalu cek apakah status [Diluent buffer bottle float] sesuai dengan level cairan di diluent buffer bottle.\n2. Jika tidak sesuai, cek kabel float & soketnya serta chip U32 dan U1(MCU) pada drive board. Saat float mengapung, indikator DS95 dekat J37 harus menyala; saat turun, DS95 harus mati. Jika float error, ganti float.\n3. Jika status sudah sesuai namun hardware di poin 2 normal, cek [Menu] - [Overall Machine] - [Basic Status] untuk memastikan tekanan gas benar dan pipeline pengisian diluent buffer bottle terpasang baik.',
     fieldActions: []
   },
   {
     id: 'err-fus-e312',
     toolType: 'Urinalysis',
     model: 'FUS-3000P',
+    code: 'E-312',
     alarmLevel: 'Warning / Stop',
     alarmMessage: 'Flow cell bubble or sheath fluid supply warning.',
     cause: 'Gelembung udara pada flow cell atau suplai sheath fluid terganggu/kosong.',
-    action: '1. Periksa botol & selang Sheath Fluid serta pastikan tidak ada tekukan.\n2. Jalankan Debubble dari menu Maintenance dan tunggu hingga stabil.\n3. Lakukan Focus Calibration dan verifikasi kontrol.',
+    action:
+      '1. Periksa botol & selang Sheath Fluid serta pastikan tidak ada tekukan.\n2. Jalankan Debubble dari menu Maintenance dan tunggu hingga stabil.\n3. Lakukan Focus Calibration dan verifikasi kontrol.',
     fieldActions: []
   }
 ];
@@ -104,29 +111,6 @@ function pickColumnValue(normRow, keys, fallback = '') {
     }
   }
   return fallback;
-}
-
-function evaluateEssayAnswer(userText = '', keywords = [], rubricNote = '') {
-  const cleanUser = String(userText || '').toLowerCase();
-  const list = Array.isArray(keywords)
-    ? keywords.map((k) => String(k || '').trim().toLowerCase()).filter(Boolean)
-    : [];
-
-  if (list.length === 0) {
-    const hasSubstance = cleanUser.trim().length >= 15;
-    return {
-      ratio: hasSubstance ? 1 : 0,
-      matchedKeywords: [],
-      missingKeywords: [],
-      rubricNote
-    };
-  }
-
-  const matchedKeywords = list.filter((kw) => cleanUser.includes(kw));
-  const missingKeywords = list.filter((kw) => !cleanUser.includes(kw));
-  const ratio = matchedKeywords.length / list.length;
-
-  return { ratio, matchedKeywords, missingKeywords, rubricNote };
 }
 
 const TOOL_TYPES = [
@@ -155,12 +139,12 @@ const INITIAL_QUIZ_SESSIONS = [
     toolType: 'Urinalysis',
     instrument: 'FUS-3000P',
     passingScore: 80,
-    durationMinutes: 20,
     questions: [
       {
         id: 'q-fus-1',
         type: 'mcq',
-        question: 'Langkah pertama yang tepat saat muncul peringatan E-312 setelah ganti Sheath Fluid pada FUS-3000P adalah?',
+        question:
+          'Langkah pertama yang tepat saat muncul peringatan E-312 setelah ganti Sheath Fluid pada FUS-3000P adalah?',
         options: [
           'Mengganti mainboard langsung tanpa pengecekan jalur cairan',
           'Memastikan botol/selang terpasang aman, menjalankan Debubble, lalu cek Focus Calibration & kontrol',
@@ -168,12 +152,14 @@ const INITIAL_QUIZ_SESSIONS = [
           'Menambah volume sampel urin menjadi 10 mL'
         ],
         correctIndex: 1,
-        explanation: 'Peringatan E-312 umumnya dipicu gelembung udara di flow cell setelah penggantian botol Sheath Fluid. Memastikan konektor selang rapat, menjalankan Debubble, dan memverifikasi Focus Calibration + kontrol menyelesaikan akar masalah tanpa membongkar mainboard.'
+        explanation:
+          'Peringatan E-312 umumnya dipicu gelembung udara di flow cell setelah penggantian botol Sheath Fluid. Memastikan konektor selang rapat, menjalankan Debubble, dan memverifikasi Focus Calibration + kontrol menyelesaikan akar masalah tanpa membongkar mainboard.'
       },
       {
         id: 'q-fus-2',
         type: 'mcq',
-        question: 'Mengapa kit insert QC sesuai nomor lot wajib dicek sebelum menjalankan kontrol rutin?',
+        question:
+          'Mengapa kit insert QC sesuai nomor lot wajib dicek sebelum menjalankan kontrol rutin?',
         options: [
           'Agar warna layar berubah otomatis',
           'Untuk memastikan batas nilai acuan & target lot kontrol sesuai dengan vial yang digunakan',
@@ -181,14 +167,17 @@ const INITIAL_QUIZ_SESSIONS = [
           'Agar throughput alat menjadi 2x lipat'
         ],
         correctIndex: 1,
-        explanation: 'Setiap nomor lot reagen/kontrol memiliki rentang target assay spesifik pada kit insert. Menggunakan target lot lama berisiko menimbulkan false flag QC atau salah penilaian kelayakan alat.'
+        explanation:
+          'Setiap nomor lot reagen/kontrol memiliki rentang target assay spesifik pada kit insert. Menggunakan target lot lama berisiko menimbulkan false flag QC atau salah penilaian kelayakan alat.'
       },
       {
         id: 'q-fus-3-essay',
         type: 'essay',
-        question: 'Jelaskan secara singkat prosedur penanganan di lapangan ketika fokus kamera flow cell FUS-3000P tidak stabil setelah pembersihan rutin!',
+        question:
+          'Jelaskan secara singkat prosedur penanganan di lapangan ketika fokus kamera flow cell FUS-3000P tidak stabil setelah pembersihan rutin!',
         keywords: ['debubble', 'sheath', 'focus calibration', 'kontrol'],
-        explanation: 'Pastikan botol dan selang Sheath Fluid bebas gelembung udara, jalankan Debubble dari menu Maintenance, lakukan Focus Calibration hingga status berhasil, lalu verifikasi menggunakan kontrol sedimen urin.'
+        explanation:
+          'Pastikan botol dan selang Sheath Fluid bebas gelembung udara, jalankan Debubble dari menu Maintenance, lakukan Focus Calibration hingga status berhasil, lalu verifikasi menggunakan kontrol sedimen urin.'
       }
     ]
   },
@@ -199,12 +188,12 @@ const INITIAL_QUIZ_SESSIONS = [
     toolType: 'Hematology',
     instrument: 'BF-6900',
     passingScore: 80,
-    durationMinutes: 20,
     questions: [
       {
         id: 'q-hem-1',
         type: 'mcq',
-        question: 'Sebelum menjalankan kalibrasi dan QC rutin pada analyzer hematologi DIRUI BF-6900, hal utama yang diperiksa adalah?',
+        question:
+          'Sebelum menjalankan kalibrasi dan QC rutin pada analyzer hematologi DIRUI BF-6900, hal utama yang diperiksa adalah?',
         options: [
           'Ketersediaan reagen (Diluent, Lyse, Sheath), jalur selang bebas gelembung/tekukan, dan hasil background check',
           'Mengganti kabel LAN dengan kabel audio',
@@ -212,7 +201,8 @@ const INITIAL_QUIZ_SESSIONS = [
           'Melepas sensor level cairan'
         ],
         correctIndex: 0,
-        explanation: 'Stabilitas sistem fluidik dan nilai background yang bersih (WBC, RBC, HGB, PLT dalam batas toleransi) merupakan prasyarat wajib agar faktor kalibrasi dan pembacaan QC akurat.'
+        explanation:
+          'Stabilitas sistem fluidik dan nilai background yang bersih (WBC, RBC, HGB, PLT dalam batas toleransi) merupakan prasyarat wajib agar faktor kalibrasi dan pembacaan QC akurat.'
       }
     ]
   }
@@ -252,12 +242,14 @@ const INITIAL_IVD_SPECS = [
     id: 'spec-bf6900',
     toolType: 'Hematology',
     model: 'BF-6900',
-    principle: 'Impedance (WBC/RBC/PLT), Flow Cytometry (Laser Scatter + Fluorescence), Cyanide-free HGB',
+    principle:
+      'Impedance (WBC/RBC/PLT), Flow Cytometry (Laser Scatter + Fluorescence), Cyanide-free HGB',
     parametersAndThroughput: '29 parameter reportable + research; hingga 90 sampel/jam (CBC + DIFF)',
     sampleSpec: 'Whole blood / capillary / prediluted; ±20 µL (CBC+DIFF) / 20 µL prediluted',
     reagentSpec: 'Diluent, Lyse (WBC/DIFF/HGB), Sheath; onboard detection & auto-rinse',
     calibrationAndQc: 'Auto & manual calibration; L-J, X-B, Westgard multi-rule QC & file QC',
-    interfaceAndPower: 'HL7 / LIS / HIS bidirectional, USB, LAN, barcode reader; 100-240V AC 50/60Hz, ±540x510x560 mm, ±58 kg'
+    interfaceAndPower:
+      'HL7 / LIS / HIS bidirectional, USB, LAN, barcode reader; 100-240V AC 50/60Hz, ±540x510x560 mm, ±58 kg'
   },
   {
     id: 'spec-bcc3900',
@@ -268,27 +260,34 @@ const INITIAL_IVD_SPECS = [
     sampleSpec: 'Whole blood 9.6 µL / prediluted 20 µL; open & closed tube sampling',
     reagentSpec: 'Diluent, hemolytic agent, cleanser; low reagent consumption & auto-clean',
     calibrationAndQc: '1-3 point calibration; multi-lot QC memory dengan grafik L-J',
-    interfaceAndPower: 'LIS/HIS, USB, Ethernet, touch screen; 100-240V AC 50/60Hz, ±430x420x480 mm, ±32 kg'
+    interfaceAndPower:
+      'LIS/HIS, USB, Ethernet, touch screen; 100-240V AC 50/60Hz, ±430x420x480 mm, ±32 kg'
   },
   {
     id: 'spec-cs1200',
     toolType: 'Chemistry',
     model: 'CS-1200',
-    principle: 'Spectrophotometry (Absorbance & Turbidimetry), ISE (opsional) untuk klinis & imunoturbidimetri',
+    principle:
+      'Spectrophotometry (Absorbance & Turbidimetry), ISE (opsional) untuk klinis & imunoturbidimetri',
     parametersAndThroughput: 'Hingga 800-1200 tes/jam (tergantung konfigurasi ISE); dual reagent arm',
-    sampleSpec: 'Serum, plasma, urine, CSF; sample volume 1.5 - 35 µL (step 0.1 µL), rack/disk auto-barcode',
-    reagentSpec: 'Reagent volume 10 - 300 µL; refrigerated reagent compartment (2-8°C) & liquid level sensor',
+    sampleSpec:
+      'Serum, plasma, urine, CSF; sample volume 1.5 - 35 µL (step 0.1 µL), rack/disk auto-barcode',
+    reagentSpec:
+      'Reagent volume 10 - 300 µL; refrigerated reagent compartment (2-8°C) & liquid level sensor',
     calibrationAndQc: 'Linear, logit-log, spline, exponential calibration; real-time QC & Westgard rules',
-    interfaceAndPower: 'LIS/HIS bidirectional, LAN/RS232; 100-240V AC 50/60Hz, water consumption rendah'
+    interfaceAndPower:
+      'LIS/HIS bidirectional, LAN/RS232; 100-240V AC 50/60Hz, water consumption rendah'
   },
   {
     id: 'spec-fus3000p',
     toolType: 'Urinalysis',
     model: 'FUS-3000P',
-    principle: 'Automated Flow Digital Imaging (Sedimen Urin) + Dry Chemistry Reflectance Strip',
+    principle:
+      'Automated Flow Digital Imaging (Sedimen Urin) + Dry Chemistry Reflectance Strip',
     parametersAndThroughput: 'Hingga 120 sampel/jam (sedimen) & 240 strip/jam (kimia urin)',
     sampleSpec: 'Urine native/uncentrifuged; aspirasi minimal ±2.0 mL (mode terintegrasi/stand-alone)',
-    reagentSpec: 'Sheath fluid, wash/cleanser, test strip cartridge; auto-focus & auto-classification partikel',
+    reagentSpec:
+      'Sheath fluid, wash/cleanser, test strip cartridge; auto-focus & auto-classification partikel',
     calibrationAndQc: 'Optical focus & count calibration; QC strip & sediment control tracking',
     interfaceAndPower: 'LIS/HIS bidirectional, USB, barcode; 100-240V AC 50/60Hz'
   }
@@ -333,7 +332,8 @@ const INITIAL_CLINICAL_ARTICLES = [
     id: 'clin-1',
     sourceUrl: 'https://en.dirui.com.cn/',
     title: 'Interpretasi Parameter Hematologi & Scattergram Klinis pada Rutinitas Laboratorium',
-    excerpt: 'Panduan ringkas membaca flag sel darah, parameter lanjutan, dan korelasi klinis hasil analyzer.',
+    excerpt:
+      'Panduan ringkas membaca flag sel darah, parameter lanjutan, dan korelasi klinis hasil analyzer.',
     imageUrl: DEFAULT_TOOL_IMG,
     dayBadge: '05',
     monthYearBadge: '2026.12',
@@ -559,10 +559,38 @@ const INITIAL_TOOLS = [
 ];
 
 const INITIAL_USERS = [
-  { id: 'u-1', fullName: 'Aziz Subarkah', role: 'Service Manager', company: 'PT DIRUI Indonesia', city: 'DKI Jakarta - Jakarta Timur (Cakung)', email: 'aziz@dirui.com.cn' },
-  { id: 'u-2', fullName: 'Khanif Khabiburochman', role: 'Service Engineer', company: 'PT Anugerah Paripurna Medika', city: 'Jakarta Timur', email: 'Khanif.service@example.com' },
-  { id: 'u-3', fullName: 'Rina Marlina', role: 'ATLM', company: 'RSUD Wilayah Timur', city: 'Sulawesi Selatan - Makassar', email: 'rina.atlm@example.com' },
-  { id: 'u-4', fullName: 'Hendro Wijaya', role: 'Distributor Partner', company: 'PT Mitra Diagnostik', city: 'Jawa Timur - Surabaya', email: 'hendro.partner@example.com' }
+  {
+    id: 'u-1',
+    fullName: 'Aziz Subarkah',
+    role: 'Service Manager',
+    company: 'PT DIRUI Indonesia',
+    city: 'DKI Jakarta - Jakarta Timur (Cakung)',
+    email: 'aziz@dirui.com.cn'
+  },
+  {
+    id: 'u-2',
+    fullName: 'Khanif Khabiburochman',
+    role: 'Service Engineer',
+    company: 'PT Anugerah Paripurna Medika',
+    city: 'Jakarta Timur',
+    email: 'Khanif.service@example.com'
+  },
+  {
+    id: 'u-3',
+    fullName: 'Rina Marlina',
+    role: 'ATLM',
+    company: 'RSUD Wilayah Timur',
+    city: 'Sulawesi Selatan - Makassar',
+    email: 'rina.atlm@example.com'
+  },
+  {
+    id: 'u-4',
+    fullName: 'Hendro Wijaya',
+    role: 'Distributor Partner',
+    company: 'PT Mitra Diagnostik',
+    city: 'Jawa Timur - Surabaya',
+    email: 'hendro.partner@example.com'
+  }
 ];
 
 const INITIAL_FORUM = [];
@@ -619,7 +647,8 @@ const INITIAL_VIDEO_GUIDES = [
     duration: '06:45',
     fileName: 'Instalasi_FUS3000P_Panduan.mp4',
     videoUrl: '',
-    summary: 'Cek grounding & jalur drainase, pasang Sheath Fluid & reagen, jalankan initial check dan focus calibration.'
+    summary:
+      'Cek grounding & jalur drainase, pasang Sheath Fluid & reagen, jalankan initial check dan focus calibration.'
   },
   {
     id: 'vid-ts-1',
@@ -630,7 +659,8 @@ const INITIAL_VIDEO_GUIDES = [
     duration: '05:15',
     fileName: 'Panduan_BF6900_Fluidics.mp4',
     videoUrl: '',
-    summary: 'Periksa selang & katup reagen, pastikan tekanan vakum/positif stabil, lalu jalankan QC & kalibrasi.'
+    summary:
+      'Periksa selang & katup reagen, pastikan tekanan vakum/positif stabil, lalu jalankan QC & kalibrasi.'
   }
 ];
 
@@ -727,7 +757,11 @@ function playNotificationTone() {
 function triggerIncomingChatAlert(title, body, setChatNotifCount) {
   setChatNotifCount((n) => n + 1);
   playNotificationTone();
-  if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+  if (
+    typeof window !== 'undefined' &&
+    'Notification' in window &&
+    Notification.permission === 'granted'
+  ) {
     try {
       new Notification(title || 'Chat Baru — DIRUI Assistant', {
         body: body || 'Ada pesan atau pertanyaan baru masuk.',
@@ -788,7 +822,11 @@ ${attachmentNames ? `Lampiran yang dikirim user: ${attachmentNames}` : ''}`;
     try {
       const parts = [{ text: promptText }];
       attachments.forEach((att) => {
-        if (att.kind === 'image' && typeof att.dataUrl === 'string' && att.dataUrl.startsWith('data:image/')) {
+        if (
+          att.kind === 'image' &&
+          typeof att.dataUrl === 'string' &&
+          att.dataUrl.startsWith('data:image/')
+        ) {
           const [meta, base64Data] = att.dataUrl.split(',');
           const mimeType = meta.match(/data:(.*?);base64/)?.[1] || 'image/jpeg';
           if (base64Data) {
@@ -798,7 +836,9 @@ ${attachmentNames ? `Lampiran yang dikirim user: ${attachmentNames}` : ''}`;
       });
 
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+          apiKey
+        )}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -847,7 +887,6 @@ function DigitalClock({ lang = 'id', compact = false }) {
   if (compact) {
     return (
       <div className="inline-flex items-center gap-2 bg-[#7a071b]/70 border border-white/15 rounded-full px-3 py-1.5 text-white text-xs">
-        <Clock className="w-3.5 h-3.5 text-pink-200 shrink-0" />
         <span className="text-rose-100">{dateStr}</span>
         <span className="font-mono font-extrabold tracking-wider tabular-nums bg-white/15 px-2 py-0.5 rounded-full">
           {timeStr} WIB
@@ -859,7 +898,6 @@ function DigitalClock({ lang = 'id', compact = false }) {
   return (
     <div className="flex items-center justify-between gap-2 bg-[#7a071b]/70 border border-white/15 rounded-2xl px-3.5 py-2 text-white">
       <div className="flex items-center gap-1.5 text-xs text-rose-100 truncate">
-        <Clock className="w-3.5 h-3.5 text-pink-200 shrink-0" />
         <span className="truncate">{dateStr}</span>
       </div>
       <span className="font-mono text-xs font-extrabold tracking-wider tabular-nums shrink-0 bg-white/15 px-2.5 py-0.5 rounded-full">
@@ -905,7 +943,45 @@ function getPhotoSrc(photoUrl, photoUpdatedAt) {
   return `${photoUrl}${sep}t=${photoUpdatedAt || 1}`;
 }
 
-export default function App() {
+class AppErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, errorMessage: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return {
+      hasError: true,
+      errorMessage: error?.message || 'Terjadi kesalahan tampilan aplikasi.'
+    };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-rose-50 flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white rounded-3xl p-6 border border-rose-200 shadow-lg space-y-4 text-center">
+            <h2 className="text-base font-extrabold text-[#9e0b24]">DIRUI Assistant</h2>
+            <p className="text-xs text-slate-600">{this.state.errorMessage}</p>
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ hasError: false, errorMessage: '' });
+                window.location.reload();
+              }}
+              className="px-4 py-2 rounded-xl bg-[#c8102e] text-white text-xs font-extrabold"
+            >
+              Muat Ulang Aplikasi
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function DiruiAssistantApp() {
   const isNativeMobileOrAndroid =
     typeof navigator !== 'undefined' &&
     /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
@@ -1071,7 +1147,6 @@ export default function App() {
   });
 
   const [previewDoc, setPreviewDoc] = useState(null);
-  const [activeVideoModal, setActiveVideoModal] = useState(null);
 
   const [chatOpen, setChatOpen] = useState(false);
   const [chatNotifCount, setChatNotifCount] = useState(0);
@@ -1135,14 +1210,6 @@ export default function App() {
       return INITIAL_VIDEO_GUIDES;
     }
   });
-  const [videoForm, setVideoForm] = useState({
-    type: 'installation',
-    title: '',
-    duration: '05:00',
-    summary: '',
-    fileName: '',
-    videoUrl: ''
-  });
 
   const [qcCalRecords, setQcCalRecords] = useState(() => {
     try {
@@ -1201,7 +1268,7 @@ export default function App() {
   const [clinicalArticles, setClinicalArticles] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(LOCAL_CLINICAL_ARTICLES_KEY) || '[]');
-      return Array.isArray(saved) && saved.length ? saved : INITIAL_CLINICAL_ARTICLES;
+      return Array.isArray(saved) ? saved : INITIAL_CLINICAL_ARTICLES;
     } catch {
       return INITIAL_CLINICAL_ARTICLES;
     }
@@ -1237,18 +1304,20 @@ export default function App() {
     }
   });
 
+  const [quizCategoryFilter, setQuizCategoryFilter] = useState('Semua');
+  const [quizInstrumentFilter, setQuizInstrumentFilter] = useState('Semua');
   const [activeQuizId, setActiveQuizId] = useState(() => INITIAL_QUIZ_SESSIONS[0]?.id || '');
   const [quizAnswers, setQuizAnswers] = useState({});
   const [lastQuizResultMsg, setLastQuizResultMsg] = useState('');
   const [lastQuizReview, setLastQuizReview] = useState(null);
   const [earnedCertificate, setEarnedCertificate] = useState(null);
 
-  const [quizCategoryFilter, setQuizCategoryFilter] = useState('Semua');
-  const [quizInstrumentFilter, setQuizInstrumentFilter] = useState('Semua');
+  const [reviewingAttempt, setReviewingAttempt] = useState(null);
+  const [essayScoreDraft, setEssayScoreDraft] = useState(85);
+  const [essayFeedbackDraft, setEssayFeedbackDraft] = useState('');
+
   const [quizImportMsg, setQuizImportMsg] = useState('');
-  const [remainingSeconds, setRemainingSeconds] = useState(null);
   const [adminRecapQuizId, setAdminRecapQuizId] = useState('ALL');
-  const autoSubmittedQuizIdRef = useRef('');
 
   const [draftSessionQuestions, setDraftSessionQuestions] = useState([]);
   const [newQuizForm, setNewQuizForm] = useState({
@@ -1257,7 +1326,6 @@ export default function App() {
     toolType: 'Urinalysis',
     instrument: 'FUS-3000P',
     passingScore: 80,
-    durationMinutes: 20,
     questionType: 'mcq',
     questionText: '',
     opt0: '',
@@ -1355,8 +1423,6 @@ export default function App() {
   const [replyDrafts, setReplyDrafts] = useState({});
   const [replyAttachments, setReplyAttachments] = useState({});
 
-  const ADMIN_EMAILS = ['aziz@dirui.com.cn'];
-
   const isAdmin =
     Boolean(currentUser) &&
     ADMIN_EMAILS.includes((currentUser.email || '').trim().toLowerCase());
@@ -1367,8 +1433,8 @@ export default function App() {
     if (isAdmin) return true;
     return Boolean(
       (currentUser?.uid && recordUid === currentUser.uid) ||
-      (recordUid && recordUid === clientSessionId) ||
-      (currentOwnerEmail && recordEmail && recordEmail.toLowerCase() === currentOwnerEmail)
+        (recordUid && recordUid === clientSessionId) ||
+        (currentOwnerEmail && recordEmail && recordEmail.toLowerCase() === currentOwnerEmail)
     );
   };
 
@@ -1376,42 +1442,60 @@ export default function App() {
     if (!isAdmin) {
       setAuthMode('login');
       setShowAuthModal(true);
-      setAuthMsg('Hanya Aziz Subarkah (Service Manager Dirui) yang dapat mengelola/mengunggah konten.');
+      setAuthMsg(
+        'Hanya Aziz Subarkah (Service Manager Dirui) yang dapat mengelola/mengunggah konten.'
+      );
       return false;
     }
     return true;
   };
 
   useEffect(() => {
-    try { localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(usersList)); } catch {}
+    try {
+      localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(usersList));
+    } catch {}
   }, [usersList]);
 
   useEffect(() => {
-    try { localStorage.setItem(LOCAL_VIDEOS_KEY, JSON.stringify(videoGuides)); } catch {}
+    try {
+      localStorage.setItem(LOCAL_VIDEOS_KEY, JSON.stringify(videoGuides));
+    } catch {}
   }, [videoGuides]);
 
   useEffect(() => {
-    try { localStorage.setItem(LOCAL_FORUM_KEY, JSON.stringify(forumPosts)); } catch {}
+    try {
+      localStorage.setItem(LOCAL_FORUM_KEY, JSON.stringify(forumPosts));
+    } catch {}
   }, [forumPosts]);
 
   useEffect(() => {
-    try { localStorage.setItem(LOCAL_QC_CAL_KEY, JSON.stringify(qcCalRecords)); } catch {}
+    try {
+      localStorage.setItem(LOCAL_QC_CAL_KEY, JSON.stringify(qcCalRecords));
+    } catch {}
   }, [qcCalRecords]);
 
   useEffect(() => {
-    try { localStorage.setItem(LOCAL_SPECS_KEY, JSON.stringify(ivdSpecs)); } catch {}
+    try {
+      localStorage.setItem(LOCAL_SPECS_KEY, JSON.stringify(ivdSpecs));
+    } catch {}
   }, [ivdSpecs]);
 
   useEffect(() => {
-    try { localStorage.setItem(LOCAL_MODULES_KEY, JSON.stringify(moduleDocs)); } catch {}
+    try {
+      localStorage.setItem(LOCAL_MODULES_KEY, JSON.stringify(moduleDocs));
+    } catch {}
   }, [moduleDocs]);
 
   useEffect(() => {
-    try { localStorage.setItem(LOCAL_NEWS_CARDS_KEY, JSON.stringify(diruiNewsList)); } catch {}
+    try {
+      localStorage.setItem(LOCAL_NEWS_CARDS_KEY, JSON.stringify(diruiNewsList));
+    } catch {}
   }, [diruiNewsList]);
 
   useEffect(() => {
-    try { localStorage.setItem(LOCAL_CLINICAL_ARTICLES_KEY, JSON.stringify(clinicalArticles)); } catch {}
+    try {
+      localStorage.setItem(LOCAL_CLINICAL_ARTICLES_KEY, JSON.stringify(clinicalArticles));
+    } catch {}
   }, [clinicalArticles]);
 
   useEffect(() => {
@@ -1573,34 +1657,46 @@ export default function App() {
   };
 
   useEffect(() => {
-    try { localStorage.setItem(LOCAL_QUIZ_SESSIONS_KEY, JSON.stringify(quizSessions)); } catch {}
+    try {
+      localStorage.setItem(LOCAL_QUIZ_SESSIONS_KEY, JSON.stringify(quizSessions));
+    } catch {}
   }, [quizSessions]);
 
   useEffect(() => {
-    try { localStorage.setItem(LOCAL_QUIZ_ATTEMPTS_KEY, JSON.stringify(quizAttempts)); } catch {}
+    try {
+      localStorage.setItem(LOCAL_QUIZ_ATTEMPTS_KEY, JSON.stringify(quizAttempts));
+    } catch {}
   }, [quizAttempts]);
 
   useEffect(() => {
-    try { localStorage.setItem(LOCAL_ERROR_CODES_KEY, JSON.stringify(errorCodes)); } catch {}
+    try {
+      localStorage.setItem(LOCAL_ERROR_CODES_KEY, JSON.stringify(errorCodes));
+    } catch {}
   }, [errorCodes]);
 
   useEffect(() => {
-    try { localStorage.setItem(LOCAL_ACTIVITY_LOGS_KEY, JSON.stringify(activityLogs)); } catch {}
+    try {
+      localStorage.setItem(LOCAL_ACTIVITY_LOGS_KEY, JSON.stringify(activityLogs));
+    } catch {}
   }, [activityLogs]);
 
   useEffect(() => {
-    try { localStorage.setItem(LOCAL_MODELS_BY_TYPE_KEY, JSON.stringify(modelsByType)); } catch {}
+    try {
+      localStorage.setItem(LOCAL_MODELS_BY_TYPE_KEY, JSON.stringify(modelsByType));
+    } catch {}
   }, [modelsByType]);
 
   useEffect(() => {
-    try { localStorage.setItem(LOCAL_TOOLS_KEY, JSON.stringify(tools)); } catch {}
+    try {
+      localStorage.setItem(LOCAL_TOOLS_KEY, JSON.stringify(tools));
+    } catch {}
   }, [tools]);
 
   useEffect(() => {
-    try { localStorage.setItem(LOCAL_TRAININGS_KEY, JSON.stringify(trainingSchedules)); } catch {}
+    try {
+      localStorage.setItem(LOCAL_TRAININGS_KEY, JSON.stringify(trainingSchedules));
+    } catch {}
   }, [trainingSchedules]);
-
-  const activeQuiz = quizSessions.find((qz) => qz.id === activeQuizId) || quizSessions[0] || null;
 
   const filteredQuizSessions = React.useMemo(() => {
     return quizSessions.filter((qz) => {
@@ -1613,6 +1709,25 @@ export default function App() {
       return matchCat && matchInst;
     });
   }, [quizSessions, quizCategoryFilter, quizInstrumentFilter]);
+
+  const activeQuiz = React.useMemo(() => {
+    if (!filteredQuizSessions.length) return null;
+    return filteredQuizSessions.find((qz) => qz.id === activeQuizId) || filteredQuizSessions[0];
+  }, [filteredQuizSessions, activeQuizId]);
+
+  useEffect(() => {
+    if (!filteredQuizSessions.length) {
+      if (activeQuizId) setActiveQuizId('');
+      return;
+    }
+    const isCurrentInFiltered = filteredQuizSessions.some((qz) => qz.id === activeQuizId);
+    if (!isCurrentInFiltered) {
+      setActiveQuizId(filteredQuizSessions[0].id);
+      setQuizAnswers({});
+      setLastQuizReview(null);
+      setLastQuizResultMsg('');
+    }
+  }, [filteredQuizSessions, activeQuizId]);
 
   const availableQuizInstruments = React.useMemo(() => {
     const fromSessions = quizSessions
@@ -1637,7 +1752,8 @@ export default function App() {
     const sessionModels = quizSessions
       .filter(
         (qz) =>
-          String(qz.toolType || '').toLowerCase() === String(newQuizForm.toolType || '').toLowerCase()
+          String(qz.toolType || '').toLowerCase() ===
+          String(newQuizForm.toolType || '').toLowerCase()
       )
       .map((qz) => qz.instrument)
       .filter(Boolean);
@@ -1645,35 +1761,24 @@ export default function App() {
   }, [modelsByType, quizSessions, newQuizForm.toolType]);
 
   const adminFilteredAttempts = React.useMemo(() => {
-    if (!isAdmin) return quizAttempts.filter((att) => checkIsOwner(att.participantUid, att.participantEmail));
+    if (!isAdmin) {
+      return quizAttempts.filter((att) => checkIsOwner(att.participantUid, att.participantEmail));
+    }
     if (adminRecapQuizId === 'ALL') return quizAttempts;
     return quizAttempts.filter((att) => att.quizId === adminRecapQuizId);
-  }, [isAdmin, quizAttempts, adminRecapQuizId, currentUser?.uid, currentOwnerEmail, clientSessionId]);
+  }, [
+    isAdmin,
+    quizAttempts,
+    adminRecapQuizId,
+    currentUser?.uid,
+    currentOwnerEmail,
+    clientSessionId
+  ]);
 
-  useEffect(() => {
-    if (activeNav !== 'module_page' || activeModuleMenu !== 'Quiz & Sertifikat' || !activeQuiz) {
-      setRemainingSeconds(null);
-      return;
-    }
-    const mins = Math.max(1, Number(activeQuiz.durationMinutes) || 20);
-    setRemainingSeconds(mins * 60);
-    autoSubmittedQuizIdRef.current = '';
-  }, [activeNav, activeModuleMenu, activeQuiz?.id, activeQuiz?.durationMinutes]);
-
-  useEffect(() => {
-    if (remainingSeconds === null || remainingSeconds <= 0) return;
-    const timerId = setInterval(() => {
-      setRemainingSeconds((prev) => (prev === null ? null : Math.max(0, prev - 1)));
-    }, 1000);
-    return () => clearInterval(timerId);
-  }, [remainingSeconds]);
-
-  const formatCountdown = (sec) => {
-    if (sec === null || sec === undefined) return '--:--';
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-  };
+  const pendingReviewAttemptsCount = React.useMemo(
+    () => quizAttempts.filter((att) => att.status === 'MENUNGGU_KOREKSI').length,
+    [quizAttempts]
+  );
 
   const parseQuizExcelRows = (rows = []) => {
     const parsed = [];
@@ -1684,7 +1789,11 @@ export default function App() {
       });
 
       const questionText = pickColumnValue(norm, [
-        'pertanyaan', 'soal', 'question', 'prompt', 'quizquestion'
+        'pertanyaan',
+        'soal',
+        'question',
+        'prompt',
+        'quizquestion'
       ]);
       if (!questionText) return;
 
@@ -1695,13 +1804,20 @@ export default function App() {
       ).toLowerCase();
       const isEssay = rawType.includes('essay') || rawType.includes('uraian');
       const explanation = pickColumnValue(norm, [
-        'pembahasan', 'penjelasan', 'explanation', 'modeljawaban', 'rubrik'
+        'pembahasan',
+        'penjelasan',
+        'explanation',
+        'modeljawaban',
+        'rubrik'
       ]);
 
       if (isEssay) {
         const kwRaw = pickColumnValue(norm, ['katakunci', 'keywords', 'keyword', 'kunci']);
         const keywords = kwRaw
-          ? kwRaw.split(/[;,|]/).map((s) => s.trim()).filter(Boolean)
+          ? kwRaw
+              .split(/[;,|]/)
+              .map((s) => s.trim())
+              .filter(Boolean)
           : [];
 
         parsed.push({
@@ -1734,7 +1850,7 @@ export default function App() {
       )
         .trim()
         .toUpperCase();
-      const letterMap = { A: 0, B: 1, C: 2, D: 3, '0': 0, '1': 1, '2': 2, '3': 3 };
+      const letterMap = { A: 0, B: 1, C: 2, D: 3, 0: 0, 1: 1, 2: 2, 3: 3 };
       let correctIndex = letterMap[ansRaw] ?? 0;
       if (correctIndex < 0 || correctIndex >= options.length) correctIndex = 0;
 
@@ -1817,8 +1933,8 @@ export default function App() {
       SesiQuiz: att.quizTitle || '-',
       Periode: att.periodLabel || '-',
       SkorPersen: att.score ?? 0,
-      Terpenuhi: `${att.correctCount ?? 0}/${att.totalQ ?? 0}`,
-      Status: att.passed ? 'LULUS' : 'BELUM LULUS',
+      NilaiEssay: att.essayScore ?? '-',
+      Status: att.status || (att.passed ? 'LULUS' : 'BELUM LULUS'),
       NoSertifikat: att.certNo || '-',
       WaktuSubmit: att.submittedAt || '-'
     }));
@@ -1862,8 +1978,7 @@ export default function App() {
       question: formObj.questionText.trim(),
       options: opts,
       correctIndex: idx,
-      explanation:
-        formObj.explanation.trim() || `Jawaban benar adalah "${opts[idx]}".`
+      explanation: formObj.explanation.trim() || `Jawaban benar adalah "${opts[idx]}".`
     };
   };
 
@@ -1896,7 +2011,9 @@ export default function App() {
     if (inlineQ) compiledQuestions.push(inlineQ);
 
     if (compiledQuestions.length === 0) {
-      setLastQuizResultMsg('Tambahkan minimal 1 pertanyaan terlebih dahulu sebelum menyimpan sesi.');
+      setLastQuizResultMsg(
+        'Tambahkan minimal 1 pertanyaan terlebih dahulu sebelum menyimpan sesi.'
+      );
       return;
     }
 
@@ -1907,11 +2024,12 @@ export default function App() {
       toolType: newQuizForm.toolType,
       instrument: newQuizForm.instrument.trim() || 'DIRUI',
       passingScore: Math.max(1, Math.min(100, Number(newQuizForm.passingScore) || 80)),
-      durationMinutes: Math.max(1, Number(newQuizForm.durationMinutes) || 20),
       questions: compiledQuestions
     };
 
     setQuizSessions((prev) => [sessionObj, ...prev]);
+    setQuizCategoryFilter(sessionObj.toolType);
+    setQuizInstrumentFilter(sessionObj.instrument);
     setActiveQuizId(sessionObj.id);
     setQuizAnswers({});
     setLastQuizReview(null);
@@ -1989,47 +2107,36 @@ export default function App() {
   const evaluateQuizSubmission = () => {
     if (!activeQuiz || !activeQuiz.questions?.length) return;
 
-    const totalQ = activeQuiz.questions.length;
-    let totalScorePoints = 0;
-    let correctCount = 0;
+    const questions = activeQuiz.questions;
+    const totalQ = questions.length;
+    const hasEssay = questions.some((qItem) => qItem.type === 'essay');
+    const passingGrade = Number(activeQuiz.passingScore) || 80;
 
-    const reviewItems = activeQuiz.questions.map((qItem, idx) => {
-      const isEssay = qItem.type === 'essay';
+    let mcqCorrect = 0;
+    let mcqTotal = 0;
 
-      if (isEssay) {
+    const reviewItems = questions.map((qItem, idx) => {
+      if (qItem.type === 'essay') {
         const rawAnswer = String(quizAnswers[qItem.id] || '').trim();
-        const evalRes = evaluateEssayAnswer(
-          rawAnswer,
-          qItem.keywords,
-          qItem.explanation
-        );
-        totalScorePoints += evalRes.ratio;
-        const isPassItem = evalRes.ratio >= 0.5;
-        if (isPassItem) correctCount += 1;
-
         return {
           number: idx + 1,
           id: qItem.id,
           type: 'essay',
           question: qItem.question,
           selectedText: rawAnswer || 'Tidak dijawab',
-          correctText: qItem.explanation || 'Sesuai standar teknis DIRUI.',
-          isCorrect: isPassItem,
-          matchedKeywords: evalRes.matchedKeywords,
-          missingKeywords: evalRes.missingKeywords,
+          correctText: qItem.explanation || 'Menunggu koreksi Service Manager Dirui.',
+          isCorrect: null,
           explanation:
             qItem.explanation ||
-            'Pastikan mencantumkan langkah pemeriksaan utama, kalibrasi, dan verifikasi kontrol.'
+            'Jawaban essay akan dikoreksi oleh Aziz Subarkah (Service Manager Dirui) sebelum dinyatakan lulus.'
         };
       }
 
+      mcqTotal += 1;
       const selectedIdx =
         quizAnswers[qItem.id] !== undefined ? Number(quizAnswers[qItem.id]) : -1;
       const isCorrect = selectedIdx === Number(qItem.correctIndex);
-      if (isCorrect) {
-        totalScorePoints += 1;
-        correctCount += 1;
-      }
+      if (isCorrect) mcqCorrect += 1;
 
       return {
         number: idx + 1,
@@ -2048,17 +2155,69 @@ export default function App() {
       };
     });
 
-    const score = Math.round((totalScorePoints / totalQ) * 100);
-    const passingGrade = Number(activeQuiz.passingScore) || 80;
+    const ownerUid = currentUser?.uid || clientSessionId;
+    const ownerEmail = (currentUser?.email || userProfile.email || '').trim().toLowerCase();
+
+    if (hasEssay) {
+      const provisionalMcqScore = mcqTotal > 0 ? Math.round((mcqCorrect / mcqTotal) * 100) : 0;
+
+      const pendingAttempt = {
+        id: `att-${Date.now()}`,
+        quizId: activeQuiz.id,
+        quizTitle: activeQuiz.title,
+        periodLabel: activeQuiz.periodLabel,
+        instrument: activeQuiz.instrument,
+        participantUid: ownerUid,
+        participantEmail: ownerEmail,
+        participantName: userProfile.fullName || 'Peserta',
+        role: userProfile.role || 'Teknisi',
+        company: userProfile.company || 'PT DIRUI Indonesia',
+        city: userProfile.city || 'Indonesia',
+        score: provisionalMcqScore,
+        provisionalMcqScore,
+        mcqCorrect,
+        mcqTotal,
+        correctCount: mcqCorrect,
+        totalQ,
+        passingGrade,
+        status: 'MENUNGGU_KOREKSI',
+        isFinal: false,
+        passed: false,
+        certNo: '',
+        certData: null,
+        reviewItems,
+        submittedAt: new Date().toISOString()
+      };
+
+      setLastQuizReview({
+        quizTitle: activeQuiz.title,
+        score: provisionalMcqScore,
+        passingGrade,
+        correctCount: mcqCorrect,
+        totalQ,
+        passed: false,
+        isPendingEssayReview: true,
+        items: reviewItems
+      });
+      setQuizAttempts((prev) => [pendingAttempt, ...prev]);
+      recordAdminActivity(
+        `Submit quiz dengan essay "${activeQuiz.title}" oleh ${pendingAttempt.participantName} (Menunggu Koreksi)`
+      );
+      setDoc(doc(db, 'portal_quiz_attempts', pendingAttempt.id), pendingAttempt).catch(() => {});
+
+      setLastQuizResultMsg(
+        'Jawaban berhasil dikirim dan berstatus MENUNGGU KOREKSI. Kelulusan & sertifikat akan diterbitkan setelah jawaban essay dikoreksi oleh Aziz Subarkah (Service Manager Dirui).'
+      );
+      return;
+    }
+
+    const score = Math.round((mcqCorrect / totalQ) * 100);
     const passed = score >= passingGrade;
     const issuedDate = new Date().toLocaleDateString('id-ID', {
       day: '2-digit',
       month: 'long',
       year: 'numeric'
     });
-
-    const ownerUid = currentUser?.uid || clientSessionId;
-    const ownerEmail = (currentUser?.email || userProfile.email || '').trim().toLowerCase();
 
     const certData = passed
       ? {
@@ -2084,6 +2243,7 @@ export default function App() {
       quizId: activeQuiz.id,
       quizTitle: activeQuiz.title,
       periodLabel: activeQuiz.periodLabel,
+      instrument: activeQuiz.instrument,
       participantUid: ownerUid,
       participantEmail: ownerEmail,
       participantName: userProfile.fullName || 'Peserta',
@@ -2091,11 +2251,15 @@ export default function App() {
       company: userProfile.company || 'PT DIRUI Indonesia',
       city: userProfile.city || 'Indonesia',
       score,
-      correctCount,
+      correctCount: mcqCorrect,
       totalQ,
+      passingGrade,
+      status: passed ? 'LULUS' : 'BELUM_LULUS',
+      isFinal: true,
       passed,
       certNo: certData?.certNo || '',
       certData,
+      reviewItems,
       submittedAt: new Date().toISOString()
     };
 
@@ -2103,9 +2267,10 @@ export default function App() {
       quizTitle: activeQuiz.title,
       score,
       passingGrade,
-      correctCount,
+      correctCount: mcqCorrect,
       totalQ,
       passed,
+      isPendingEssayReview: false,
       items: reviewItems
     });
     setQuizAttempts((prev) => [attemptRecord, ...prev]);
@@ -2113,7 +2278,9 @@ export default function App() {
     setDoc(doc(db, 'portal_quiz_attempts', attemptRecord.id), attemptRecord).catch(() => {});
 
     if (certData) {
-      setLastQuizResultMsg(`Lulus (${score}% ≥ ${passingGrade}%). Sertifikat ${certData.certNo} terbit otomatis.`);
+      setLastQuizResultMsg(
+        `Lulus (${score}% ≥ ${passingGrade}%). Sertifikat ${certData.certNo} terbit otomatis.`
+      );
       setEarnedCertificate(certData);
     } else {
       setLastQuizResultMsg(
@@ -2122,18 +2289,85 @@ export default function App() {
     }
   };
 
-  useEffect(() => {
-    if (
-      remainingSeconds === 0 &&
-      activeQuiz &&
-      activeQuiz.questions?.length &&
-      autoSubmittedQuizIdRef.current !== activeQuiz.id &&
-      !lastQuizReview
-    ) {
-      autoSubmittedQuizIdRef.current = activeQuiz.id;
-      evaluateQuizSubmission();
-    }
-  }, [remainingSeconds, activeQuiz, lastQuizReview]);
+  const handleFinalizeEssayReview = async (e) => {
+    e.preventDefault();
+    if (!requireAdmin() || !reviewingAttempt) return;
+
+    const essayScore = Math.max(0, Math.min(100, Number(essayScoreDraft) || 0));
+    const hasMcq = Number(reviewingAttempt.mcqTotal) > 0;
+    const mcqPct = hasMcq
+      ? Math.round((Number(reviewingAttempt.mcqCorrect) / Number(reviewingAttempt.mcqTotal)) * 100)
+      : essayScore;
+    const finalScore = hasMcq ? Math.round((mcqPct + essayScore) / 2) : essayScore;
+
+    const passingGrade = Number(reviewingAttempt.passingGrade) || 80;
+    const passed = finalScore >= passingGrade;
+    const issuedDate = new Date().toLocaleDateString('id-ID', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric'
+    });
+
+    const certData = passed
+      ? {
+          certNo: `DIRUI-CERT-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}`,
+          recipientUid: reviewingAttempt.participantUid,
+          recipientEmail: reviewingAttempt.participantEmail,
+          recipientName: reviewingAttempt.participantName,
+          recipientRole: reviewingAttempt.role,
+          company: reviewingAttempt.company,
+          city: reviewingAttempt.city,
+          quizTitle: reviewingAttempt.quizTitle,
+          periodLabel: reviewingAttempt.periodLabel,
+          instrument: reviewingAttempt.instrument || 'DIRUI',
+          score: finalScore,
+          issuedDate,
+          issuerName: 'Aziz Subarkah',
+          issuerTitle: 'Service Manager — DIRUI'
+        }
+      : null;
+
+    const updatedReviewItems = (reviewingAttempt.reviewItems || []).map((item) =>
+      item.type === 'essay'
+        ? {
+            ...item,
+            isCorrect: essayScore >= passingGrade,
+            essayScore,
+            essayFeedback: essayFeedbackDraft.trim()
+          }
+        : item
+    );
+
+    const updatedAttempt = {
+      ...reviewingAttempt,
+      essayScore,
+      essayFeedback: essayFeedbackDraft.trim(),
+      score: finalScore,
+      passed,
+      isFinal: true,
+      status: passed ? 'LULUS' : 'TIDAK_LULUS',
+      certNo: certData?.certNo || '',
+      certData,
+      reviewItems: updatedReviewItems,
+      reviewedAt: new Date().toISOString(),
+      reviewedBy: 'Aziz Subarkah'
+    };
+
+    setQuizAttempts((prev) =>
+      prev.map((att) => (att.id === reviewingAttempt.id ? updatedAttempt : att))
+    );
+    recordAdminActivity(
+      `Koreksi essay ${reviewingAttempt.participantName} (${reviewingAttempt.quizTitle}) -> ${updatedAttempt.status} (${finalScore}%)`
+    );
+    setLastQuizResultMsg(
+      `Hasil koreksi ${reviewingAttempt.participantName} difinalisasi: ${updatedAttempt.status} (Skor Akhir ${finalScore}%).`
+    );
+    setDoc(doc(db, 'portal_quiz_attempts', reviewingAttempt.id), updatedAttempt, {
+      merge: true
+    }).catch(() => {});
+
+    setReviewingAttempt(null);
+  };
 
   const handleSubmitQuiz = async (e) => {
     e.preventDefault();
@@ -2201,10 +2435,11 @@ export default function App() {
     if (!newErrorForm.code.trim() || !newErrorForm.action.trim()) return;
     const cleanCode = newErrorForm.code.trim();
     const safeModel = selectedModel || 'DIRUI';
-    const docId = `err-${safeModel}-${cleanCode}`
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]/g, '_')
-      .slice(0, 120) || `err-${Date.now()}`;
+    const docId =
+      `err-${safeModel}-${cleanCode}`
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, '_')
+        .slice(0, 120) || `err-${Date.now()}`;
     const created = {
       id: docId,
       toolType: String(selectedToolType || 'Hematology'),
@@ -2276,8 +2511,12 @@ export default function App() {
     if (!isAdmin) {
       setAuthMode('login');
       setShowAuthModal(true);
-      setAuthMsg('Hanya Aziz Subarkah (Service Manager Dirui) yang dapat mengunggah file Excel Error Code.');
-      setErrorImportMsg('Akses ditolak: login sebagai admin (aziz@dirui.com.cn) untuk import Excel.');
+      setAuthMsg(
+        'Hanya Aziz Subarkah (Service Manager Dirui) yang dapat mengunggah file Excel Error Code.'
+      );
+      setErrorImportMsg(
+        'Akses ditolak: login sebagai admin (aziz@dirui.com.cn) untuk import Excel.'
+      );
       e.target.value = '';
       return;
     }
@@ -2298,13 +2537,26 @@ export default function App() {
           });
 
           const code = pickColumnValue(norm, [
-            'errorcode', 'kodeerror', 'alarmcode', 'code', 'kode'
+            'errorcode',
+            'kodeerror',
+            'alarmcode',
+            'code',
+            'kode'
           ]);
           const alarmMessage = pickColumnValue(norm, [
-            'deskripsialarm', 'alarmmessage', 'deskripsi', 'alarm', 'message', 'title'
+            'deskripsialarm',
+            'alarmmessage',
+            'deskripsi',
+            'alarm',
+            'message',
+            'title'
           ]);
           const action = pickColumnValue(norm, [
-            'actiontroubleshooting', 'troubleshooting', 'action', 'solusi', 'tindakan'
+            'actiontroubleshooting',
+            'troubleshooting',
+            'action',
+            'solusi',
+            'tindakan'
           ]);
 
           if (!code && !alarmMessage && !action) return;
@@ -2380,7 +2632,9 @@ export default function App() {
       let updated = 0;
       const map = new Map();
       baseList.forEach((it) => {
-        const key = `${String(it.model || '').toLowerCase()}::${String(it.code || '').toLowerCase()}`;
+        const key = `${String(it.model || '').toLowerCase()}::${String(
+          it.code || ''
+        ).toLowerCase()}`;
         map.set(key, it);
       });
 
@@ -2415,9 +2669,13 @@ export default function App() {
       parsedItems.forEach((item) => {
         const tp = TOOL_TYPES.includes(item.toolType)
           ? item.toolType
-          : (selectedToolType || 'Hematology');
+          : selectedToolType || 'Hematology';
         const existingModels = Array.isArray(nextModels[tp]) ? nextModels[tp] : [];
-        if (!existingModels.some((m) => String(m).toLowerCase() === String(item.model).toLowerCase())) {
+        if (
+          !existingModels.some(
+            (m) => String(m).toLowerCase() === String(item.model).toLowerCase()
+          )
+        ) {
           nextModels[tp] = [...existingModels, item.model];
           modelsChanged = true;
         }
@@ -2480,7 +2738,9 @@ export default function App() {
       recordAdminActivity(`Import Excel Error Code "${file.name}" (+${added}/${updated})`);
     } catch (err) {
       console.error('Error import Excel:', err);
-      setErrorImportMsg(`Gagal membaca file Excel/CSV: ${err?.message || 'format tidak valid'}`);
+      setErrorImportMsg(
+        `Gagal membaca file Excel/CSV: ${err?.message || 'format tidak valid'}`
+      );
     } finally {
       e.target.value = '';
     }
@@ -2518,7 +2778,9 @@ export default function App() {
       instrument: selectedModel || 'DIRUI',
       publishedAt: new Date().toISOString().slice(0, 10),
       title: docForm.title.trim(),
-      desc: docForm.desc.trim() || `Materi ${activeModuleMenu} untuk ${selectedToolType} (${selectedModel || '-'}).`,
+      desc:
+        docForm.desc.trim() ||
+        `Materi ${activeModuleMenu} untuk ${selectedToolType} (${selectedModel || '-'}).`,
       fileName: docForm.fileName || '',
       fileUrl: docForm.fileUrl || '',
       mediaUrl: docForm.mediaUrl || '',
@@ -2527,7 +2789,8 @@ export default function App() {
     setModuleDocs((prev) => [item, ...prev]);
     recordAdminActivity(`Upload dokumen ${item.menu}: ${item.title}`);
     setDocForm({
-      docCategory: activeModuleMenu === 'Master Product' ? 'User Manual' : activeModuleMenu || 'Dokumen',
+      docCategory:
+        activeModuleMenu === 'Master Product' ? 'User Manual' : activeModuleMenu || 'Dokumen',
       title: '',
       desc: '',
       fileName: '',
@@ -2555,9 +2818,7 @@ export default function App() {
 
     const id = `qcc-${Date.now()}`;
     const cloudFileUrl =
-      qcInsertForm.fileUrl && qcInsertForm.fileUrl.length < 220000
-        ? qcInsertForm.fileUrl
-        : '';
+      qcInsertForm.fileUrl && qcInsertForm.fileUrl.length < 220000 ? qcInsertForm.fileUrl : '';
 
     const item = {
       id,
@@ -2634,33 +2895,6 @@ export default function App() {
     recordAdminActivity(`Hapus spesifikasi ID ${id}`);
   };
 
-  const handleAddVideoGuide = (e) => {
-    e.preventDefault();
-    if (!requireAdmin()) return;
-    if (!videoForm.title.trim()) return;
-    const created = {
-      id: `vid-${Date.now()}`,
-      type: videoForm.type,
-      toolType: selectedToolType,
-      instrument: selectedModel || 'DIRUI',
-      title: videoForm.title.trim(),
-      duration: videoForm.duration.trim() || '05:00',
-      fileName: videoForm.fileName || 'video-panduan.mp4',
-      videoUrl: videoForm.videoUrl || '',
-      summary: videoForm.summary.trim() || 'Panduan video operasional & servis.'
-    };
-    setVideoGuides((prev) => [created, ...prev]);
-    recordAdminActivity(`Tambah video panduan: ${created.title}`);
-    setVideoForm({
-      type: 'installation',
-      title: '',
-      duration: '05:00',
-      summary: '',
-      fileName: '',
-      videoUrl: ''
-    });
-  };
-
   const handleAddTrainingSchedule = (e) => {
     e.preventDefault();
     if (!requireAdmin()) return;
@@ -2701,7 +2935,11 @@ export default function App() {
       });
       return;
     }
-    if (fileUrl.startsWith('data:image/') || fileUrl.startsWith('data:application/pdf') || fileUrl.startsWith('data:text/')) {
+    if (
+      fileUrl.startsWith('data:image/') ||
+      fileUrl.startsWith('data:application/pdf') ||
+      fileUrl.startsWith('data:text/')
+    ) {
       setPreviewDoc({ title, fileName: fileName || title, fileUrl, infoOnly: false });
       return;
     }
@@ -2779,9 +3017,11 @@ export default function App() {
                 ...snap.data(),
                 role: isOwner
                   ? 'Service Manager'
-                  : snap.data().role === 'Service Manager' || snap.data().role === 'Service Engineer' || snap.data().role === 'Administrator'
+                  : snap.data().role === 'Service Manager' ||
+                    snap.data().role === 'Service Engineer' ||
+                    snap.data().role === 'Administrator'
                   ? 'Teknisi'
-                  : (snap.data().role || 'Teknisi'),
+                  : snap.data().role || 'Teknisi',
                 photoUpdatedAt: snap.data().photoUpdatedAt || Date.now()
               }
             : fallback;
@@ -2823,7 +3063,7 @@ export default function App() {
                     ...ce,
                     fieldActions: Array.isArray(ce.fieldActions)
                       ? ce.fieldActions
-                      : (ex?.fieldActions || [])
+                      : ex?.fieldActions || []
                   });
                 });
                 return Array.from(byId.values());
@@ -2859,148 +3099,193 @@ export default function App() {
         )
       );
 
-      unsubs.push(onSnapshot(collection(db, 'portal_tools'), (s) => {
-        if (!s.empty) {
-          const cloudTools = s.docs.map((d) => ({ id: d.id, ...d.data() }));
-          setTools((prev) => {
-            const byId = new Map(prev.map((item) => [item.id, item]));
-            cloudTools.forEach((ct) => {
-              const ex = byId.get(ct.id);
-              byId.set(ct.id, {
-                ...ex,
-                ...ct,
-                toolPhotoUrl: ct.toolPhotoUrl || ex?.toolPhotoUrl || '',
-                reagentPhotoUrl: ct.reagentPhotoUrl || ex?.reagentPhotoUrl || ''
+      unsubs.push(
+        onSnapshot(collection(db, 'portal_tools'), (s) => {
+          if (!s.empty) {
+            const cloudTools = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+            setTools((prev) => {
+              const byId = new Map(prev.map((item) => [item.id, item]));
+              cloudTools.forEach((ct) => {
+                const ex = byId.get(ct.id);
+                byId.set(ct.id, {
+                  ...ex,
+                  ...ct,
+                  toolPhotoUrl: ct.toolPhotoUrl || ex?.toolPhotoUrl || '',
+                  reagentPhotoUrl: ct.reagentPhotoUrl || ex?.reagentPhotoUrl || ''
+                });
               });
+              return Array.from(byId.values());
             });
-            return Array.from(byId.values());
-          });
-        }
-      }));
-      unsubs.push(onSnapshot(collection(db, 'users'), (s) => {
-        if (!s.empty) {
-          const cloudUsers = s.docs.map((d) => ({ id: d.id, ...d.data() }));
-          setUsersList((prev) => {
-            const byId = new Map(INITIAL_USERS.map((u) => [u.id, u]));
-            prev.forEach((u) => byId.set(u.id, { ...byId.get(u.id), ...u }));
-            cloudUsers.forEach((cu) => byId.set(cu.id, { ...byId.get(cu.id), ...cu }));
-            return Array.from(byId.values());
-          });
-        }
-      }));
-      unsubs.push(onSnapshot(collection(db, 'portal_forum'), (s) => {
-        const cloudPosts = s.docs
-          .map((d) => ({ id: d.id, ...d.data(), syncStatus: 'Aktif' }))
-          .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+          }
+        })
+      );
 
-        setForumPosts((prev) => {
-          const byId = new Map();
-          cloudPosts.forEach((cp) => {
-            if (checkIsOwner(cp.authorUid, cp.authorEmail)) {
-              byId.set(cp.id, cp);
-            }
-          });
-          prev.forEach((lp) => {
-            if (!byId.has(lp.id) && checkIsOwner(lp.authorUid, lp.authorEmail)) {
-              byId.set(lp.id, lp);
-            }
-          });
-          return Array.from(byId.values()).sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
-        });
+      unsubs.push(
+        onSnapshot(collection(db, 'users'), (s) => {
+          if (!s.empty) {
+            const cloudUsers = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+            setUsersList((prev) => {
+              const byId = new Map(INITIAL_USERS.map((u) => [u.id, u]));
+              prev.forEach((u) => byId.set(u.id, { ...byId.get(u.id), ...u }));
+              cloudUsers.forEach((cu) => byId.set(cu.id, { ...byId.get(cu.id), ...cu }));
+              return Array.from(byId.values());
+            });
+          }
+        })
+      );
 
-        if (forumInitializedRef.current) {
-          s.docChanges().forEach((chg) => {
-            const d = chg.doc.data() || {};
-            if (!checkIsOwner(d.authorUid, d.authorEmail)) return;
-            const lastReply = Array.isArray(d.replies) && d.replies.length > 0 ? d.replies[d.replies.length - 1] : null;
-            if (chg.type === 'added' && d.title) {
-              triggerIncomingChatAlert(
-                `Pertanyaan Baru (${d.instrument || 'DIRUI'})`,
-                d.title,
-                setChatNotifCount
-              );
-            } else if (chg.type === 'modified' && lastReply?.text) {
-              triggerIncomingChatAlert(
-                `Balasan: ${lastReply.authorName || 'User'}`,
-                lastReply.text,
-                setChatNotifCount
-              );
-            }
-          });
-        } else {
-          forumInitializedRef.current = true;
-        }
-      }, () => {}));
+      unsubs.push(
+        onSnapshot(
+          collection(db, 'portal_forum'),
+          (s) => {
+            const cloudPosts = s.docs
+              .map((d) => ({ id: d.id, ...d.data(), syncStatus: 'Aktif' }))
+              .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
 
-      unsubs.push(onSnapshot(collection(db, 'portal_quiz_sessions'), (s) => {
-        if (!s.empty) {
-          setQuizSessions(s.docs.map((d) => ({ id: d.id, ...d.data() })));
-        }
-      }, () => {}));
-
-      unsubs.push(onSnapshot(collection(db, 'portal_quiz_attempts'), (s) => {
-        const cloudAttempts = s.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .filter((att) => checkIsOwner(att.participantUid, att.participantEmail));
-
-        setQuizAttempts((prev) => {
-          const byId = new Map();
-          cloudAttempts.forEach((ca) => byId.set(ca.id, ca));
-          prev.forEach((la) => {
-            if (!byId.has(la.id) && checkIsOwner(la.participantUid, la.participantEmail)) {
-              byId.set(la.id, la);
-            }
-          });
-          return Array.from(byId.values()).sort((a, b) =>
-            String(b.submittedAt || '').localeCompare(String(a.submittedAt || ''))
-          );
-        });
-      }, () => {}));
-
-      unsubs.push(onSnapshot(collection(db, 'portal_modules'), (s) => {
-        if (!s.empty) {
-          const cloudDocs = s.docs.map((d) => ({ id: d.id, ...d.data() }));
-          setModuleDocs((prev) => {
-            const byId = new Map(prev.map((m) => [m.id, m]));
-            cloudDocs.forEach((cd) => {
-              const existing = byId.get(cd.id);
-              byId.set(cd.id, {
-                ...existing,
-                ...cd,
-                fileUrl: cd.fileUrl || existing?.fileUrl || '',
-                mediaUrl: cd.mediaUrl || existing?.mediaUrl || ''
+            setForumPosts((prev) => {
+              const byId = new Map();
+              cloudPosts.forEach((cp) => {
+                if (checkIsOwner(cp.authorUid, cp.authorEmail)) {
+                  byId.set(cp.id, cp);
+                }
               });
+              prev.forEach((lp) => {
+                if (!byId.has(lp.id) && checkIsOwner(lp.authorUid, lp.authorEmail)) {
+                  byId.set(lp.id, lp);
+                }
+              });
+              return Array.from(byId.values()).sort(
+                (a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0)
+              );
             });
-            return Array.from(byId.values());
-          });
-        }
-      }));
-      unsubs.push(onSnapshot(collection(db, 'portal_qc_calibrator'), (s) => {
-        if (!s.empty) {
-          const cloudItems = s.docs.map((d) => ({ id: d.id, ...d.data() }));
-          setQcCalRecords((prev) => {
-            const byId = new Map(prev.map((item) => [item.id, item]));
-            cloudItems.forEach((ci) => {
-              const existing = byId.get(ci.id);
-              byId.set(ci.id, { ...existing, ...ci, fileUrl: ci.fileUrl || existing?.fileUrl || '' });
+
+            if (forumInitializedRef.current) {
+              s.docChanges().forEach((chg) => {
+                const d = chg.doc.data() || {};
+                if (!checkIsOwner(d.authorUid, d.authorEmail)) return;
+                const lastReply =
+                  Array.isArray(d.replies) && d.replies.length > 0
+                    ? d.replies[d.replies.length - 1]
+                    : null;
+                if (chg.type === 'added' && d.title) {
+                  triggerIncomingChatAlert(
+                    `Pertanyaan Baru (${d.instrument || 'DIRUI'})`,
+                    d.title,
+                    setChatNotifCount
+                  );
+                } else if (chg.type === 'modified' && lastReply?.text) {
+                  triggerIncomingChatAlert(
+                    `Balasan: ${lastReply.authorName || 'User'}`,
+                    lastReply.text,
+                    setChatNotifCount
+                  );
+                }
+              });
+            } else {
+              forumInitializedRef.current = true;
+            }
+          },
+          () => {}
+        )
+      );
+
+      unsubs.push(
+        onSnapshot(
+          collection(db, 'portal_quiz_sessions'),
+          (s) => {
+            if (!s.empty) {
+              setQuizSessions(s.docs.map((d) => ({ id: d.id, ...d.data() })));
+            }
+          },
+          () => {}
+        )
+      );
+
+      unsubs.push(
+        onSnapshot(
+          collection(db, 'portal_quiz_attempts'),
+          (s) => {
+            const cloudAttempts = s.docs
+              .map((d) => ({ id: d.id, ...d.data() }))
+              .filter((att) => checkIsOwner(att.participantUid, att.participantEmail));
+
+            setQuizAttempts((prev) => {
+              const byId = new Map();
+              cloudAttempts.forEach((ca) => byId.set(ca.id, ca));
+              prev.forEach((la) => {
+                if (!byId.has(la.id) && checkIsOwner(la.participantUid, la.participantEmail)) {
+                  byId.set(la.id, la);
+                }
+              });
+              return Array.from(byId.values()).sort((a, b) =>
+                String(b.submittedAt || '').localeCompare(String(a.submittedAt || ''))
+              );
             });
-            return Array.from(byId.values());
-          });
-        }
-      }));
-      unsubs.push(onSnapshot(collection(db, 'portal_video_guides'), (s) => {
-        if (!s.empty) {
-          const cloudVids = s.docs.map((d) => ({ id: d.id, ...d.data() }));
-          setVideoGuides((prev) => {
-            const byId = new Map(prev.map((v) => [v.id, v]));
-            cloudVids.forEach((cv) => {
-              const existing = byId.get(cv.id);
-              byId.set(cv.id, { ...existing, ...cv, videoUrl: cv.videoUrl || existing?.videoUrl || '' });
+          },
+          () => {}
+        )
+      );
+
+      unsubs.push(
+        onSnapshot(collection(db, 'portal_modules'), (s) => {
+          if (!s.empty) {
+            const cloudDocs = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+            setModuleDocs((prev) => {
+              const byId = new Map(prev.map((m) => [m.id, m]));
+              cloudDocs.forEach((cd) => {
+                const existing = byId.get(cd.id);
+                byId.set(cd.id, {
+                  ...existing,
+                  ...cd,
+                  fileUrl: cd.fileUrl || existing?.fileUrl || '',
+                  mediaUrl: cd.mediaUrl || existing?.mediaUrl || ''
+                });
+              });
+              return Array.from(byId.values());
             });
-            return Array.from(byId.values());
-          });
-        }
-      }));
+          }
+        })
+      );
+
+      unsubs.push(
+        onSnapshot(collection(db, 'portal_qc_calibrator'), (s) => {
+          if (!s.empty) {
+            const cloudItems = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+            setQcCalRecords((prev) => {
+              const byId = new Map(prev.map((item) => [item.id, item]));
+              cloudItems.forEach((ci) => {
+                const existing = byId.get(ci.id);
+                byId.set(ci.id, {
+                  ...existing,
+                  ...ci,
+                  fileUrl: ci.fileUrl || existing?.fileUrl || ''
+                });
+              });
+              return Array.from(byId.values());
+            });
+          }
+        })
+      );
+
+      unsubs.push(
+        onSnapshot(collection(db, 'portal_video_guides'), (s) => {
+          if (!s.empty) {
+            const cloudVids = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+            setVideoGuides((prev) => {
+              const byId = new Map(prev.map((v) => [v.id, v]));
+              cloudVids.forEach((cv) => {
+                const existing = byId.get(cv.id);
+                byId.set(cv.id, {
+                  ...existing,
+                  ...cv,
+                  videoUrl: cv.videoUrl || existing?.videoUrl || ''
+                });
+              });
+              return Array.from(byId.values());
+            });
+          }
+        })
+      );
     } catch {}
     return () => unsubs.forEach((u) => u());
   }, [forumSyncTick, isAdmin, currentUser?.uid, currentOwnerEmail, clientSessionId]);
@@ -3013,7 +3298,7 @@ export default function App() {
         name: file.name,
         kind: 'image',
         mimeType: 'image/jpeg',
-        sizeKb: Math.max(1, Math.round(dataUrl.length * 0.75 / 1024)),
+        sizeKb: Math.max(1, Math.round((dataUrl.length * 0.75) / 1024)),
         dataUrl
       };
     }
@@ -3052,7 +3337,10 @@ export default function App() {
     const post = {
       id: postId,
       createdAtMs: nowMs,
-      createdLabel: new Date(nowMs).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+      createdLabel: new Date(nowMs).toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit'
+      }),
       instrument: askInstrument.trim() || 'DIRUI',
       category: askCategory,
       location: userProfile.city || INDONESIA_REGIONS[10],
@@ -3129,7 +3417,9 @@ export default function App() {
     });
 
     setForumPosts((prev) => {
-      const next = prev.map((item) => (item.id === post.id ? { ...item, aiReply: answer } : item));
+      const next = prev.map((item) =>
+        item.id === post.id ? { ...item, aiReply: answer } : item
+      );
       broadcastForum(next);
       return next;
     });
@@ -3208,7 +3498,11 @@ export default function App() {
     if (!file || !file.type.startsWith('image/')) return;
     try {
       const compressed = await compressPhoto(file, 480, 0.78);
-      setProfileDraft((prev) => ({ ...prev, photoUrl: compressed, photoUpdatedAt: Date.now() }));
+      setProfileDraft((prev) => ({
+        ...prev,
+        photoUrl: compressed,
+        photoUpdatedAt: Date.now()
+      }));
       setProfileSavedMsg('Foto siap disimpan. Klik "Simpan Perubahan Profil".');
     } catch (err) {
       setProfileSavedMsg(err.message || 'Gagal memproses foto.');
@@ -3219,12 +3513,16 @@ export default function App() {
     e.preventDefault();
     setSavingProfile(true);
     const stamp = Date.now();
-    const isOwner = ADMIN_EMAILS.includes((currentUser?.email || profileDraft.email || '').trim().toLowerCase());
+    const isOwner = ADMIN_EMAILS.includes(
+      (currentUser?.email || profileDraft.email || '').trim().toLowerCase()
+    );
     const safeRole = isOwner
       ? 'Service Manager'
-      : profileDraft.role === 'Service Manager' || profileDraft.role === 'Service Engineer' || profileDraft.role === 'Administrator'
+      : profileDraft.role === 'Service Manager' ||
+        profileDraft.role === 'Service Engineer' ||
+        profileDraft.role === 'Administrator'
       ? 'Teknisi'
-      : (profileDraft.role || 'Teknisi');
+      : profileDraft.role || 'Teknisi';
 
     const payload = {
       ...profileDraft,
@@ -3373,7 +3671,9 @@ export default function App() {
         item.group?.toLowerCase().includes(q))
   );
 
-  const visibleForumPosts = forumPosts.filter((fp) => checkIsOwner(fp.authorUid, fp.authorEmail));
+  const visibleForumPosts = forumPosts.filter((fp) =>
+    checkIsOwner(fp.authorUid, fp.authorEmail)
+  );
 
   const filteredForum = visibleForumPosts.filter(
     (fp) =>
@@ -3419,7 +3719,8 @@ export default function App() {
   const activeModelsForType = modelsByType[selectedToolType] || [];
 
   const filteredErrorCodes = errorCodes.filter((err) => {
-    const matchType = !selectedToolType || err.toolType === selectedToolType || err.toolType === 'Other';
+    const matchType =
+      !selectedToolType || err.toolType === selectedToolType || err.toolType === 'Other';
     const matchModel = !selectedModel || err.model === selectedModel;
     const kw = `${errorSearchInput} ${searchQuery}`.trim().toLowerCase();
     const matchKw =
@@ -3445,7 +3746,8 @@ export default function App() {
 
   const filteredMenuItems = moduleDocs.filter((item) => {
     const matchMenu = item.menu === activeModuleMenu;
-    const matchType = !item.toolType || item.toolType === selectedToolType || item.toolType === 'Other';
+    const matchType =
+      !item.toolType || item.toolType === selectedToolType || item.toolType === 'Other';
     const matchModel = !selectedModel || !item.instrument || item.instrument === selectedModel;
     const matchSearch =
       !q ||
@@ -3548,9 +3850,15 @@ export default function App() {
                 onChange={(e) => handleChangeLang(e.target.value)}
                 className="rounded-full bg-white/20 hover:bg-white/25 text-white text-xs font-bold px-2.5 py-1.5 border border-white/25 focus:outline-none cursor-pointer"
               >
-                <option value="id" className="text-slate-900">ID • Indonesia</option>
-                <option value="en" className="text-slate-900">EN • English</option>
-                <option value="zh" className="text-slate-900">中文 • 中文</option>
+                <option value="id" className="text-slate-900">
+                  ID • Indonesia
+                </option>
+                <option value="en" className="text-slate-900">
+                  EN • English
+                </option>
+                <option value="zh" className="text-slate-900">
+                  中文 • 中文
+                </option>
               </select>
 
               <button
@@ -3559,7 +3867,11 @@ export default function App() {
                 className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center"
                 title="Bagikan Link"
               >
-                {copiedLink ? <Check className="w-4 h-4 text-emerald-200" /> : <Share2 className="w-4 h-4" />}
+                {copiedLink ? (
+                  <Check className="w-4 h-4 text-emerald-200" />
+                ) : (
+                  <Share2 className="w-4 h-4" />
+                )}
               </button>
 
               {currentUser ? (
@@ -3573,7 +3885,10 @@ export default function App() {
               ) : (
                 <button
                   type="button"
-                  onClick={() => { setAuthMode('login'); setShowAuthModal(true); }}
+                  onClick={() => {
+                    setAuthMode('login');
+                    setShowAuthModal(true);
+                  }}
                   className="px-3 py-1.5 rounded-full bg-white text-[#c8102e] hover:bg-rose-50 text-xs font-extrabold shadow-sm"
                 >
                   {t.loginBtn}
@@ -3614,7 +3929,9 @@ export default function App() {
             <div className="flex items-center gap-2 text-xs">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#7a071b]/70 border border-white/15">
                 <ShieldCheck className="w-3.5 h-3.5 text-pink-200" />
-                <span>{t.creatorPrefix} <strong>{MANAGER_PROFILE.fullName}</strong> (Service Manager Dirui)</span>
+                <span>
+                  {t.creatorPrefix} <strong>{MANAGER_PROFILE.fullName}</strong> (Service Manager Dirui)
+                </span>
               </span>
               {isAdmin && (
                 <span className="px-2.5 py-1 rounded-full bg-white/20 border border-white/30 text-white font-bold text-[11px]">
@@ -3637,7 +3954,9 @@ export default function App() {
         </div>
       </header>
 
-      <main className={`w-full mx-auto px-4 lg:px-8 mt-5 ${isDesktopMode ? 'max-w-full' : 'max-w-md'}`}>
+      <main
+        className={`w-full mx-auto px-4 lg:px-8 mt-5 ${isDesktopMode ? 'max-w-full' : 'max-w-md'}`}
+      >
         {activeNav === 'home' && (
           <section className="w-full space-y-3">
             <div className="flex items-center justify-between px-1">
@@ -3647,7 +3966,10 @@ export default function App() {
               {isAdmin && (
                 <button
                   type="button"
-                  onClick={() => { setActiveNav('admin'); setAdminSubTab('users_cms'); }}
+                  onClick={() => {
+                    setActiveNav('admin');
+                    setAdminSubTab('users_cms');
+                  }}
                   className="text-xs font-bold text-[#c8102e] hover:underline"
                 >
                   {t.manageLink} ({usersList.length} User)
@@ -3655,7 +3977,11 @@ export default function App() {
               )}
             </div>
 
-            <div className={`grid gap-3 ${isDesktopMode ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4' : 'grid-cols-1'}`}>
+            <div
+              className={`grid gap-3 ${
+                isDesktopMode ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4' : 'grid-cols-1'
+              }`}
+            >
               {menuTiles.map((tile) => {
                 const Icon = tile.icon;
                 const count =
@@ -3685,7 +4011,9 @@ export default function App() {
                       <div className="w-10 h-10 rounded-xl bg-rose-100 text-[#c8102e] flex items-center justify-center shrink-0">
                         <Icon className="w-5 h-5" />
                       </div>
-                      <span className="text-sm font-extrabold text-slate-900 truncate">{tile.label}</span>
+                      <span className="text-sm font-extrabold text-slate-900 truncate">
+                        {tile.label}
+                      </span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-[#9e0b24] text-xs font-extrabold">
@@ -3710,75 +4038,84 @@ export default function App() {
               >
                 <ArrowLeft className="w-4 h-4" /> Kembali ke Menu Utama
               </button>
-              <span className="text-xs font-extrabold uppercase text-[#9e0b24]">{activeModuleMenu}</span>
+              <span className="text-xs font-extrabold uppercase text-[#9e0b24]">
+                {activeModuleMenu}
+              </span>
             </div>
 
             {activeModuleMenu !== 'Update Berita DIRUI' &&
               activeModuleMenu !== 'Artikel Klinis' &&
               activeModuleMenu !== 'Quiz & Sertifikat' && (
-              <div className="p-4 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-3 text-xs">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
-                      Tipe Alat
-                    </label>
-                    <select
-                      value={selectedToolType}
-                      onChange={(e) => handleSelectToolType(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white font-bold text-slate-900"
-                    >
-                      {TOOL_TYPES.map((tp) => (
-                        <option key={tp} value={tp}>{tp}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
-                      Model Alat ({selectedToolType})
-                    </label>
-                    <div className="flex items-center gap-2">
+                <div className="p-4 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-3 text-xs">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
+                        Tipe Alat
+                      </label>
                       <select
-                        value={selectedModel}
-                        onChange={(e) => setSelectedModel(e.target.value)}
-                        className="flex-1 px-3 py-2 rounded-xl border border-rose-200 bg-white font-bold text-slate-900"
+                        value={selectedToolType}
+                        onChange={(e) => handleSelectToolType(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white font-bold text-slate-900"
                       >
-                        {activeModelsForType.map((mdl) => (
-                          <option key={mdl} value={mdl}>{mdl}</option>
+                        {TOOL_TYPES.map((tp) => (
+                          <option key={tp} value={tp}>
+                            {tp}
+                          </option>
                         ))}
                       </select>
-                      {isAdmin && (
-                        <button
-                          type="button"
-                          onClick={handleRemoveSelectedModel}
-                          className="px-3 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-[#c8102e] font-bold inline-flex items-center gap-1 shrink-0"
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
+                        Model Alat ({selectedToolType})
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <select
+                          value={selectedModel}
+                          onChange={(e) => setSelectedModel(e.target.value)}
+                          className="flex-1 px-3 py-2 rounded-xl border border-rose-200 bg-white font-bold text-slate-900"
                         >
-                          <Trash2 className="w-3.5 h-3.5" /> Hapus
-                        </button>
-                      )}
+                          {activeModelsForType.map((mdl) => (
+                            <option key={mdl} value={mdl}>
+                              {mdl}
+                            </option>
+                          ))}
+                        </select>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={handleRemoveSelectedModel}
+                            className="px-3 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-[#c8102e] font-bold inline-flex items-center gap-1 shrink-0"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> Hapus
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {isAdmin && (
-                  <form onSubmit={handleAddModelToType} className="flex flex-wrap items-center gap-2 pt-1">
-                    <input
-                      type="text"
-                      value={newModelInput}
-                      onChange={(e) => setNewModelInput(e.target.value)}
-                      placeholder={`Tambah model baru ke ${selectedToolType} (contoh: BF-6900)...`}
-                      className="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl border border-rose-200 bg-white text-xs"
-                    />
-                    <button
-                      type="submit"
-                      className="px-3.5 py-1.5 rounded-xl bg-[#c8102e] text-white font-bold inline-flex items-center gap-1"
+                  {isAdmin && (
+                    <form
+                      onSubmit={handleAddModelToType}
+                      className="flex flex-wrap items-center gap-2 pt-1"
                     >
-                      <Plus className="w-3.5 h-3.5" /> Tambah Model
-                    </button>
-                  </form>
-                )}
-              </div>
-            )}
+                      <input
+                        type="text"
+                        value={newModelInput}
+                        onChange={(e) => setNewModelInput(e.target.value)}
+                        placeholder={`Tambah model baru ke ${selectedToolType} (contoh: BF-6900)...`}
+                        className="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl border border-rose-200 bg-white text-xs"
+                      />
+                      <button
+                        type="submit"
+                        className="px-3.5 py-1.5 rounded-xl bg-[#c8102e] text-white font-bold inline-flex items-center gap-1"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Tambah Model
+                      </button>
+                    </form>
+                  )}
+                </div>
+              )}
 
             {activeModuleMenu === 'Error Code & Action' && (
               <div className="space-y-4 text-xs">
@@ -3825,8 +4162,13 @@ export default function App() {
                 </div>
 
                 {isAdmin && (
-                  <form onSubmit={handleAddErrorCode} className="p-4 rounded-2xl border border-rose-200 bg-rose-50/40 space-y-2.5">
-                    <p className="font-extrabold text-slate-900">+ Tambah Error Code Baru ({selectedToolType} • {selectedModel})</p>
+                  <form
+                    onSubmit={handleAddErrorCode}
+                    className="p-4 rounded-2xl border border-rose-200 bg-rose-50/40 space-y-2.5"
+                  >
+                    <p className="font-extrabold text-slate-900">
+                      + Tambah Error Code Baru ({selectedToolType} • {selectedModel})
+                    </p>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                       <input
                         type="text"
@@ -3840,14 +4182,18 @@ export default function App() {
                         type="text"
                         placeholder="Alarm Level (misal: Stop level)"
                         value={newErrorForm.alarmLevel}
-                        onChange={(e) => setNewErrorForm({ ...newErrorForm, alarmLevel: e.target.value })}
+                        onChange={(e) =>
+                          setNewErrorForm({ ...newErrorForm, alarmLevel: e.target.value })
+                        }
                         className="px-3 py-2 rounded-xl border bg-white"
                       />
                       <input
                         type="text"
                         placeholder="Alarm Message / Deskripsi"
                         value={newErrorForm.alarmMessage}
-                        onChange={(e) => setNewErrorForm({ ...newErrorForm, alarmMessage: e.target.value })}
+                        onChange={(e) =>
+                          setNewErrorForm({ ...newErrorForm, alarmMessage: e.target.value })
+                        }
                         className="px-3 py-2 rounded-xl border bg-white"
                       />
                     </div>
@@ -3866,7 +4212,10 @@ export default function App() {
                       onChange={(e) => setNewErrorForm({ ...newErrorForm, action: e.target.value })}
                       className="w-full px-3 py-2 rounded-xl border bg-white"
                     />
-                    <button type="submit" className="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-bold">
+                    <button
+                      type="submit"
+                      className="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-bold"
+                    >
                       Simpan Error Code
                     </button>
                   </form>
@@ -3879,7 +4228,10 @@ export default function App() {
                     </p>
                   ) : (
                     filteredErrorCodes.map((errItem) => (
-                      <div key={errItem.id} className="p-4 rounded-2xl border border-rose-200 bg-white space-y-2.5">
+                      <div
+                        key={errItem.id}
+                        className="p-4 rounded-2xl border border-rose-200 bg-white space-y-2.5"
+                      >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="px-2.5 py-0.5 rounded-lg bg-[#c8102e] text-white font-extrabold text-xs">
@@ -3905,22 +4257,31 @@ export default function App() {
                           )}
                         </div>
 
-                        <h3 className="text-sm font-extrabold text-slate-900">{errItem.alarmMessage}</h3>
+                        <h3 className="text-sm font-extrabold text-slate-900">
+                          {errItem.alarmMessage}
+                        </h3>
                         {errItem.cause && errItem.cause !== '-' && (
                           <p className="text-slate-600">
                             <strong className="text-slate-800">Penyebab:</strong> {errItem.cause}
                           </p>
                         )}
                         <div className="p-3 rounded-xl bg-rose-50/50 border border-rose-100 whitespace-pre-line text-slate-800 leading-relaxed">
-                          <strong className="block text-[#9e0b24] mb-1">Action / Troubleshooting:</strong>
+                          <strong className="block text-[#9e0b24] mb-1">
+                            Action / Troubleshooting:
+                          </strong>
                           {errItem.action}
                         </div>
 
                         {(errItem.fieldActions || []).length > 0 && (
                           <div className="space-y-1.5">
-                            <p className="font-extrabold text-emerald-800 text-[11px]">Action Tambahan / Update:</p>
+                            <p className="font-extrabold text-emerald-800 text-[11px]">
+                              Action Tambahan / Update:
+                            </p>
                             {errItem.fieldActions.map((fa) => (
-                              <div key={fa.id} className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 text-slate-800">
+                              <div
+                                key={fa.id}
+                                className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 text-slate-800"
+                              >
                                 <p>{fa.note}</p>
                                 <p className="text-[10px] text-slate-500 mt-0.5">
                                   {fa.by} • {fa.updatedAt}
@@ -3936,7 +4297,10 @@ export default function App() {
                               type="text"
                               value={newActionDrafts[errItem.id] || ''}
                               onChange={(e) =>
-                                setNewActionDrafts((prev) => ({ ...prev, [errItem.id]: e.target.value }))
+                                setNewActionDrafts((prev) => ({
+                                  ...prev,
+                                  [errItem.id]: e.target.value
+                                }))
                               }
                               placeholder="Tambah update action untuk user..."
                               className="flex-1 px-3 py-1.5 rounded-xl border bg-rose-50/30 text-xs"
@@ -3965,27 +4329,20 @@ export default function App() {
                       Sesi Quiz Upgrade Knowledge &amp; Sertifikat
                     </h2>
                     <p className="text-xs text-slate-500">
-                      Mendukung soal Pilihan Ganda maupun Essay dengan pembahasan teknis detail setelah submit. Hasil privat antara peserta &amp; Service Manager Dirui (Aziz Subarkah).
+                      Pilih kategori &amp; model alat untuk memunculkan soal yang sesuai. Soal
+                      dengan Essay akan berstatus <strong>Menunggu Koreksi</strong> hingga dinilai
+                      oleh Service Manager Dirui (Aziz Subarkah).
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {activeQuiz && remainingSeconds !== null && (
-                      <span
-                        className={`px-3 py-1 rounded-full font-mono font-extrabold ${
-                          remainingSeconds <= 60
-                            ? 'bg-red-100 text-red-800 border border-red-300'
-                            : 'bg-slate-900 text-white'
-                        }`}
-                      >
-                        Sisa Waktu: {formatCountdown(remainingSeconds)}
-                      </span>
-                    )}
-                    <span className="px-3 py-1 rounded-full bg-rose-100 text-[#9e0b24] font-extrabold">
-                      {isAdmin
-                        ? `Mode Admin (${quizAttempts.length} Hasil)`
-                        : `Riwayat Saya (${visibleQuizAttempts.length})`}
-                    </span>
-                  </div>
+                  <span className="px-3 py-1 rounded-full bg-rose-100 text-[#9e0b24] font-extrabold">
+                    {isAdmin
+                      ? `Mode Admin (${quizAttempts.length} Hasil${
+                          pendingReviewAttemptsCount > 0
+                            ? ` • ${pendingReviewAttemptsCount} Perlu Koreksi`
+                            : ''
+                        })`
+                      : `Riwayat Saya (${visibleQuizAttempts.length})`}
+                  </span>
                 </div>
 
                 {lastQuizResultMsg && (
@@ -4010,12 +4367,16 @@ export default function App() {
                       onChange={(e) => {
                         setQuizCategoryFilter(e.target.value);
                         setQuizInstrumentFilter('Semua');
+                        setQuizAnswers({});
+                        setLastQuizReview(null);
                       }}
                       className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white font-bold text-slate-900"
                     >
                       <option value="Semua">Semua Kategori</option>
                       {TOOL_TYPES.map((tp) => (
-                        <option key={tp} value={tp}>{tp}</option>
+                        <option key={tp} value={tp}>
+                          {tp}
+                        </option>
                       ))}
                     </select>
                   </div>
@@ -4026,7 +4387,11 @@ export default function App() {
                     </label>
                     <select
                       value={quizInstrumentFilter}
-                      onChange={(e) => setQuizInstrumentFilter(e.target.value)}
+                      onChange={(e) => {
+                        setQuizInstrumentFilter(e.target.value);
+                        setQuizAnswers({});
+                        setLastQuizReview(null);
+                      }}
                       className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white font-bold text-slate-900"
                     >
                       {availableQuizInstruments.map((inst) => (
@@ -4040,8 +4405,10 @@ export default function App() {
 
                 <div className="flex flex-wrap items-center gap-2">
                   {filteredQuizSessions.length === 0 ? (
-                    <p className="p-3 rounded-2xl bg-rose-50/50 border border-rose-100 text-slate-500 w-full">
-                      Tidak ada sesi quiz untuk kategori <strong>{quizCategoryFilter}</strong> / instrument <strong>{quizInstrumentFilter}</strong>.
+                    <p className="p-3.5 rounded-2xl bg-rose-50/50 border border-rose-100 text-slate-600 w-full">
+                      Belum ada sesi quiz untuk kategori <strong>{quizCategoryFilter}</strong> /
+                      model <strong>{quizInstrumentFilter}</strong>. Silakan pilih kategori/model
+                      lain atau buat sesi baru (khusus Admin).
                     </p>
                   ) : (
                     filteredQuizSessions.map((qz) => {
@@ -4063,7 +4430,8 @@ export default function App() {
                           }`}
                         >
                           <span className="block text-[10px] opacity-80">
-                            {qz.periodLabel} &bull; {qz.toolType} &bull; {qz.instrument} &bull; {qz.durationMinutes || 20}m &bull; {qz.questions?.length || 0} Soal
+                            {qz.periodLabel} &bull; {qz.toolType} &bull; {qz.instrument} &bull;{' '}
+                            {qz.questions?.length || 0} Soal
                           </span>
                           <span>{qz.title}</span>
                         </button>
@@ -4080,20 +4448,31 @@ export default function App() {
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rose-100 pb-2.5">
                       <div>
                         <span className="px-2 py-0.5 rounded bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold">
-                          {activeQuiz.periodLabel} &bull; {activeQuiz.toolType} ({activeQuiz.instrument})
+                          {activeQuiz.periodLabel} &bull; {activeQuiz.toolType} (
+                          {activeQuiz.instrument})
                         </span>
-                        <h3 className="text-sm font-extrabold text-slate-900 mt-1">{activeQuiz.title}</h3>
+                        <h3 className="text-sm font-extrabold text-slate-900 mt-1">
+                          {activeQuiz.title}
+                        </h3>
                       </div>
-                      <span className="text-[11px] font-bold text-slate-600">
-                        Durasi: <strong>{activeQuiz.durationMinutes || 20} Menit</strong> &bull; Batas Lulus: <strong>{activeQuiz.passingScore || 80}%</strong> &bull; Total: <strong>{activeQuiz.questions?.length || 0} Soal</strong>
-                      </span>
+
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-600">
+                        <span>
+                          Tanpa Batas Waktu &bull; Batas Lulus:{' '}
+                          <strong>{activeQuiz.passingScore || 80}%</strong> &bull; Total:{' '}
+                          <strong>{activeQuiz.questions?.length || 0} Soal</strong>
+                        </span>
+                      </div>
                     </div>
 
                     <div className="space-y-4">
                       {(activeQuiz.questions || []).map((qItem, qIdx) => {
                         const isEssay = qItem.type === 'essay';
                         return (
-                          <div key={qItem.id} className="p-3.5 rounded-2xl bg-white border border-rose-100 space-y-2.5">
+                          <div
+                            key={qItem.id}
+                            className="p-3.5 rounded-2xl bg-white border border-rose-100 space-y-2.5"
+                          >
                             <div className="flex items-start justify-between gap-2">
                               <div className="space-y-1">
                                 <span
@@ -4103,7 +4482,9 @@ export default function App() {
                                       : 'bg-rose-100 text-[#9e0b24]'
                                   }`}
                                 >
-                                  {isEssay ? 'SOAL ESSAY' : 'PILIHAN GANDA'}
+                                  {isEssay
+                                    ? 'SOAL ESSAY (KOREKSI MANUAL ADMIN)'
+                                    : 'PILIHAN GANDA'}
                                 </span>
                                 <p className="font-extrabold text-slate-900">
                                   {qIdx + 1}. {qItem.question}
@@ -4126,7 +4507,10 @@ export default function App() {
                                 placeholder="Tuliskan analisa teknis dan langkah penanganan Anda secara jelas..."
                                 value={quizAnswers[qItem.id] || ''}
                                 onChange={(e) =>
-                                  setQuizAnswers((prev) => ({ ...prev, [qItem.id]: e.target.value }))
+                                  setQuizAnswers((prev) => ({
+                                    ...prev,
+                                    [qItem.id]: e.target.value
+                                  }))
                                 }
                                 className="w-full p-3 rounded-xl border border-rose-200 bg-rose-50/20 text-slate-800 focus:outline-none focus:border-[#c8102e]"
                               />
@@ -4148,7 +4532,10 @@ export default function App() {
                                         name={`q-${qItem.id}`}
                                         checked={checked}
                                         onChange={() =>
-                                          setQuizAnswers((prev) => ({ ...prev, [qItem.id]: optIdx }))
+                                          setQuizAnswers((prev) => ({
+                                            ...prev,
+                                            [qItem.id]: optIdx
+                                          }))
                                         }
                                         className="accent-[#c8102e]"
                                       />
@@ -4167,7 +4554,7 @@ export default function App() {
                       type="submit"
                       className="px-5 py-2.5 rounded-xl bg-[#c8102e] hover:bg-[#a80c25] text-white font-extrabold"
                     >
-                      Kirim Jawaban &amp; Lihat Pembahasan
+                      Kirim Jawaban
                     </button>
                   </form>
                 )}
@@ -4177,7 +4564,9 @@ export default function App() {
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-rose-100">
                       <div>
                         <span className="text-[10px] font-extrabold uppercase text-[#9e0b24]">
-                          Upgrade Knowledge — Pembahasan Jawaban
+                          {lastQuizReview.isPendingEssayReview
+                            ? 'Status Sementara — Menunggu Koreksi Essay Admin'
+                            : 'Upgrade Knowledge — Pembahasan Jawaban'}
                         </span>
                         <h4 className="text-sm font-extrabold text-slate-900">
                           {lastQuizReview.quizTitle}
@@ -4185,12 +4574,16 @@ export default function App() {
                       </div>
                       <span
                         className={`px-3 py-1 rounded-full font-extrabold ${
-                          lastQuizReview.passed
+                          lastQuizReview.isPendingEssayReview
+                            ? 'bg-sky-100 text-sky-900'
+                            : lastQuizReview.passed
                             ? 'bg-emerald-100 text-emerald-800'
                             : 'bg-amber-100 text-amber-800'
                         }`}
                       >
-                        Skor {lastQuizReview.score}% ({lastQuizReview.correctCount}/{lastQuizReview.totalQ} Terpenuhi)
+                        {lastQuizReview.isPendingEssayReview
+                          ? `MENUNGGU KOREKSI ESSAY (Pilihan Ganda: ${lastQuizReview.score}%)`
+                          : `Skor ${lastQuizReview.score}% (${lastQuizReview.correctCount}/${lastQuizReview.totalQ})`}
                       </span>
                     </div>
 
@@ -4199,51 +4592,48 @@ export default function App() {
                         <div
                           key={rev.id}
                           className={`p-3 rounded-2xl border space-y-1.5 ${
-                            rev.isCorrect
+                            rev.type === 'essay' && rev.isCorrect === null
+                              ? 'bg-sky-50/50 border-sky-200'
+                              : rev.isCorrect
                               ? 'bg-emerald-50/50 border-emerald-200'
                               : 'bg-rose-50/50 border-rose-200'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-extrabold text-slate-900">
-                              Soal #{rev.number} ({rev.type === 'essay' ? 'Essay' : 'Pilihan Ganda'}): {rev.question}
+                              Soal #{rev.number} ({rev.type === 'essay' ? 'Essay' : 'Pilihan Ganda'}
+                              ): {rev.question}
                             </span>
                             <span
                               className={`px-2 py-0.5 rounded text-[10px] font-extrabold shrink-0 ${
-                                rev.isCorrect
+                                rev.type === 'essay' && rev.isCorrect === null
+                                  ? 'bg-sky-700 text-white'
+                                  : rev.isCorrect
                                   ? 'bg-emerald-600 text-white'
                                   : 'bg-[#c8102e] text-white'
                               }`}
                             >
-                              {rev.isCorrect ? 'TERPENUHI' : 'PERLU REVIEW'}
+                              {rev.type === 'essay' && rev.isCorrect === null
+                                ? 'MENUNGGU KOREKSI'
+                                : rev.isCorrect
+                                ? 'TEPAT'
+                                : 'PERLU REVIEW'}
                             </span>
                           </div>
                           <p className="text-slate-700 whitespace-pre-line">
                             <strong>Jawaban Anda:</strong> {rev.selectedText}
                           </p>
-                          {rev.type === 'essay' && (rev.matchedKeywords?.length > 0 || rev.missingKeywords?.length > 0) && (
-                            <div className="flex flex-wrap gap-1.5 pt-0.5">
-                              {(rev.matchedKeywords || []).map((kw) => (
-                                <span key={kw} className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                                  ✓ {kw}
-                                </span>
-                              ))}
-                              {(rev.missingKeywords || []).map((kw) => (
-                                <span key={kw} className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">
-                                  ! Belum disebut: {kw}
-                                </span>
-                              ))}
-                            </div>
-                          )}
                           {rev.type !== 'essay' && !rev.isCorrect && (
                             <p className="text-emerald-800">
                               <strong>Jawaban Tepat:</strong> {rev.correctText}
                             </p>
                           )}
-                          <div className="p-2.5 rounded-xl bg-white border border-slate-200/80 text-slate-700 leading-relaxed">
-                            <strong className="text-[#9e0b24]">Penjelasan / Model Jawaban Standar:</strong>{' '}
-                            {rev.explanation}
-                          </div>
+                          {rev.type !== 'essay' && (
+                            <div className="p-2.5 rounded-xl bg-white border border-slate-200/80 text-slate-700 leading-relaxed">
+                              <strong className="text-[#9e0b24]">Pembahasan:</strong>{' '}
+                              {rev.explanation}
+                            </div>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -4280,12 +4670,15 @@ export default function App() {
                       <select
                         value={appendQuestionForm.questionType}
                         onChange={(e) =>
-                          setAppendQuestionForm({ ...appendQuestionForm, questionType: e.target.value })
+                          setAppendQuestionForm({
+                            ...appendQuestionForm,
+                            questionType: e.target.value
+                          })
                         }
                         className="px-3 py-2 rounded-xl border bg-white font-bold"
                       >
                         <option value="mcq">Tipe: Pilihan Ganda</option>
-                        <option value="essay">Tipe: Essay</option>
+                        <option value="essay">Tipe: Essay (Koreksi Admin)</option>
                       </select>
                       <input
                         type="text"
@@ -4293,28 +4686,55 @@ export default function App() {
                         placeholder={`Pertanyaan ke-${(activeQuiz.questions?.length || 0) + 1}...`}
                         value={appendQuestionForm.questionText}
                         onChange={(e) =>
-                          setAppendQuestionForm({ ...appendQuestionForm, questionText: e.target.value })
+                          setAppendQuestionForm({
+                            ...appendQuestionForm,
+                            questionText: e.target.value
+                          })
                         }
                         className="md:col-span-2 px-3 py-2 rounded-xl border bg-white"
                       />
                     </div>
 
-                    {appendQuestionForm.questionType === 'essay' ? (
-                      <input
-                        type="text"
-                        placeholder="Kata kunci penilaian (pisahkan dengan koma, misal: debubble, sheath, focus calibration)"
-                        value={appendQuestionForm.keywordsText}
-                        onChange={(e) =>
-                          setAppendQuestionForm({ ...appendQuestionForm, keywordsText: e.target.value })
-                        }
-                        className="w-full px-3 py-2 rounded-xl border bg-white"
-                      />
-                    ) : (
+                    {appendQuestionForm.questionType !== 'essay' && (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                        <input type="text" required placeholder="Pilihan A" value={appendQuestionForm.opt0} onChange={(e) => setAppendQuestionForm({ ...appendQuestionForm, opt0: e.target.value })} className="px-3 py-2 rounded-xl border bg-white" />
-                        <input type="text" required placeholder="Pilihan B" value={appendQuestionForm.opt1} onChange={(e) => setAppendQuestionForm({ ...appendQuestionForm, opt1: e.target.value })} className="px-3 py-2 rounded-xl border bg-white" />
-                        <input type="text" placeholder="Pilihan C" value={appendQuestionForm.opt2} onChange={(e) => setAppendQuestionForm({ ...appendQuestionForm, opt2: e.target.value })} className="px-3 py-2 rounded-xl border bg-white" />
-                        <input type="text" placeholder="Pilihan D" value={appendQuestionForm.opt3} onChange={(e) => setAppendQuestionForm({ ...appendQuestionForm, opt3: e.target.value })} className="px-3 py-2 rounded-xl border bg-white" />
+                        <input
+                          type="text"
+                          required
+                          placeholder="Pilihan A"
+                          value={appendQuestionForm.opt0}
+                          onChange={(e) =>
+                            setAppendQuestionForm({ ...appendQuestionForm, opt0: e.target.value })
+                          }
+                          className="px-3 py-2 rounded-xl border bg-white"
+                        />
+                        <input
+                          type="text"
+                          required
+                          placeholder="Pilihan B"
+                          value={appendQuestionForm.opt1}
+                          onChange={(e) =>
+                            setAppendQuestionForm({ ...appendQuestionForm, opt1: e.target.value })
+                          }
+                          className="px-3 py-2 rounded-xl border bg-white"
+                        />
+                        <input
+                          type="text"
+                          placeholder="Pilihan C"
+                          value={appendQuestionForm.opt2}
+                          onChange={(e) =>
+                            setAppendQuestionForm({ ...appendQuestionForm, opt2: e.target.value })
+                          }
+                          className="px-3 py-2 rounded-xl border bg-white"
+                        />
+                        <input
+                          type="text"
+                          placeholder="Pilihan D"
+                          value={appendQuestionForm.opt3}
+                          onChange={(e) =>
+                            setAppendQuestionForm({ ...appendQuestionForm, opt3: e.target.value })
+                          }
+                          className="px-3 py-2 rounded-xl border bg-white"
+                        />
                       </div>
                     )}
 
@@ -4323,12 +4743,15 @@ export default function App() {
                       required
                       placeholder={
                         appendQuestionForm.questionType === 'essay'
-                          ? 'Model jawaban ideal & penjelasan teknis setelah peserta menjawab...'
-                          : 'Penjelasan / Pembahasan detail untuk upgrade knowledge setelah peserta menjawab...'
+                          ? 'Kunci acuan penilaian essay untuk panduan Admin...'
+                          : 'Penjelasan / Pembahasan detail setelah peserta menjawab...'
                       }
                       value={appendQuestionForm.explanation}
                       onChange={(e) =>
-                        setAppendQuestionForm({ ...appendQuestionForm, explanation: e.target.value })
+                        setAppendQuestionForm({
+                          ...appendQuestionForm,
+                          explanation: e.target.value
+                        })
                       }
                       className="w-full px-3 py-2 rounded-xl border bg-white"
                     />
@@ -4351,7 +4774,7 @@ export default function App() {
                         </select>
                       ) : (
                         <span className="text-[11px] text-slate-600 font-semibold">
-                          Penilaian otomatis berbasis kecocokan kata kunci teknis.
+                          Hasil baru difinalisasi setelah Admin mengoreksi jawaban essay peserta.
                         </span>
                       )}
                       <button
@@ -4390,13 +4813,15 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-5 gap-2.5">
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
                       <input
                         type="text"
                         required
                         placeholder="Periode (misal: Periode Jan 2027)"
                         value={newQuizForm.periodLabel}
-                        onChange={(e) => setNewQuizForm({ ...newQuizForm, periodLabel: e.target.value })}
+                        onChange={(e) =>
+                          setNewQuizForm({ ...newQuizForm, periodLabel: e.target.value })
+                        }
                         className="px-3 py-2 rounded-xl border"
                       />
                       <input
@@ -4407,24 +4832,20 @@ export default function App() {
                         onChange={(e) => setNewQuizForm({ ...newQuizForm, title: e.target.value })}
                         className="md:col-span-2 px-3 py-2 rounded-xl border"
                       />
-                      <input
-                        type="number"
-                        min={1}
-                        max={120}
-                        placeholder="Durasi (Menit)"
-                        value={newQuizForm.durationMinutes}
-                        onChange={(e) => setNewQuizForm({ ...newQuizForm, durationMinutes: e.target.value })}
-                        className="px-3 py-2 rounded-xl border"
-                      />
-                      <input
-                        type="number"
-                        min={1}
-                        max={100}
-                        placeholder="Passing Grade (%)"
-                        value={newQuizForm.passingScore}
-                        onChange={(e) => setNewQuizForm({ ...newQuizForm, passingScore: e.target.value })}
-                        className="px-3 py-2 rounded-xl border"
-                      />
+                      <div>
+                        <input
+                          type="number"
+                          min={1}
+                          max={100}
+                          placeholder="Passing Grade (%)"
+                          title="Batas nilai lulus (%)"
+                          value={newQuizForm.passingScore}
+                          onChange={(e) =>
+                            setNewQuizForm({ ...newQuizForm, passingScore: e.target.value })
+                          }
+                          className="w-full px-3 py-2 rounded-xl border"
+                        />
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
@@ -4441,28 +4862,43 @@ export default function App() {
                         }}
                         className="px-3 py-2 rounded-xl border bg-white font-bold"
                       >
-                        {TOOL_TYPES.map((tp) => <option key={tp} value={tp}>{tp}</option>)}
+                        {TOOL_TYPES.map((tp) => (
+                          <option key={tp} value={tp}>
+                            {tp}
+                          </option>
+                        ))}
                       </select>
                       <div className="flex items-center gap-2">
                         <select
-                          value={newQuizInstrumentOptions.includes(newQuizForm.instrument) ? newQuizForm.instrument : ''}
+                          value={
+                            newQuizInstrumentOptions.includes(newQuizForm.instrument)
+                              ? newQuizForm.instrument
+                              : ''
+                          }
                           onChange={(e) => {
                             if (e.target.value) {
-                              setNewQuizForm((prev) => ({ ...prev, instrument: e.target.value }));
+                              setNewQuizForm((prev) => ({
+                                ...prev,
+                                instrument: e.target.value
+                              }));
                             }
                           }}
                           className="px-3 py-2 rounded-xl border bg-white font-bold"
                         >
                           <option value="">Pilih Model...</option>
                           {newQuizInstrumentOptions.map((mdl) => (
-                            <option key={mdl} value={mdl}>{mdl}</option>
+                            <option key={mdl} value={mdl}>
+                              {mdl}
+                            </option>
                           ))}
                         </select>
                         <input
                           type="text"
                           placeholder="Model Alat (misal: FUS-3000P)"
                           value={newQuizForm.instrument}
-                          onChange={(e) => setNewQuizForm({ ...newQuizForm, instrument: e.target.value })}
+                          onChange={(e) =>
+                            setNewQuizForm({ ...newQuizForm, instrument: e.target.value })
+                          }
                           className="flex-1 px-3 py-2 rounded-xl border"
                         />
                       </div>
@@ -4474,14 +4910,22 @@ export default function App() {
                           Daftar Soal dalam Sesi Baru ({draftSessionQuestions.length} Soal):
                         </p>
                         {draftSessionQuestions.map((dq, idx) => (
-                          <div key={dq.id} className="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-rose-100">
+                          <div
+                            key={dq.id}
+                            className="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-rose-100"
+                          >
                             <span className="truncate">
-                              <strong>{idx + 1}. [{dq.type === 'essay' ? 'Essay' : 'MCQ'}]</strong> {dq.question}
+                              <strong>
+                                {idx + 1}. [{dq.type === 'essay' ? 'Essay' : 'MCQ'}]
+                              </strong>{' '}
+                              {dq.question}
                             </span>
                             <button
                               type="button"
                               onClick={() =>
-                                setDraftSessionQuestions((prev) => prev.filter((x) => x.id !== dq.id))
+                                setDraftSessionQuestions((prev) =>
+                                  prev.filter((x) => x.id !== dq.id)
+                                )
                               }
                               className="text-[#c8102e] font-bold shrink-0"
                             >
@@ -4495,35 +4939,55 @@ export default function App() {
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                       <select
                         value={newQuizForm.questionType}
-                        onChange={(e) => setNewQuizForm({ ...newQuizForm, questionType: e.target.value })}
+                        onChange={(e) =>
+                          setNewQuizForm({ ...newQuizForm, questionType: e.target.value })
+                        }
                         className="px-3 py-2 rounded-xl border bg-white font-bold"
                       >
                         <option value="mcq">Tipe Soal: Pilihan Ganda</option>
-                        <option value="essay">Tipe Soal: Essay</option>
+                        <option value="essay">Tipe Soal: Essay (Koreksi Admin)</option>
                       </select>
                       <input
                         type="text"
                         placeholder={`Pertanyaan ke-${draftSessionQuestions.length + 1}...`}
                         value={newQuizForm.questionText}
-                        onChange={(e) => setNewQuizForm({ ...newQuizForm, questionText: e.target.value })}
+                        onChange={(e) =>
+                          setNewQuizForm({ ...newQuizForm, questionText: e.target.value })
+                        }
                         className="md:col-span-2 px-3 py-2 rounded-xl border"
                       />
                     </div>
 
-                    {newQuizForm.questionType === 'essay' ? (
-                      <input
-                        type="text"
-                        placeholder="Kata kunci penilaian essay (pisahkan koma, contoh: debubble, sheath fluid, focus calibration)"
-                        value={newQuizForm.keywordsText}
-                        onChange={(e) => setNewQuizForm({ ...newQuizForm, keywordsText: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border"
-                      />
-                    ) : (
+                    {newQuizForm.questionType !== 'essay' && (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                        <input type="text" placeholder="Pilihan A" value={newQuizForm.opt0} onChange={(e) => setNewQuizForm({ ...newQuizForm, opt0: e.target.value })} className="px-3 py-2 rounded-xl border" />
-                        <input type="text" placeholder="Pilihan B" value={newQuizForm.opt1} onChange={(e) => setNewQuizForm({ ...newQuizForm, opt1: e.target.value })} className="px-3 py-2 rounded-xl border" />
-                        <input type="text" placeholder="Pilihan C (opsional)" value={newQuizForm.opt2} onChange={(e) => setNewQuizForm({ ...newQuizForm, opt2: e.target.value })} className="px-3 py-2 rounded-xl border" />
-                        <input type="text" placeholder="Pilihan D (opsional)" value={newQuizForm.opt3} onChange={(e) => setNewQuizForm({ ...newQuizForm, opt3: e.target.value })} className="px-3 py-2 rounded-xl border" />
+                        <input
+                          type="text"
+                          placeholder="Pilihan A"
+                          value={newQuizForm.opt0}
+                          onChange={(e) => setNewQuizForm({ ...newQuizForm, opt0: e.target.value })}
+                          className="px-3 py-2 rounded-xl border"
+                        />
+                        <input
+                          type="text"
+                          placeholder="Pilihan B"
+                          value={newQuizForm.opt1}
+                          onChange={(e) => setNewQuizForm({ ...newQuizForm, opt1: e.target.value })}
+                          className="px-3 py-2 rounded-xl border"
+                        />
+                        <input
+                          type="text"
+                          placeholder="Pilihan C (opsional)"
+                          value={newQuizForm.opt2}
+                          onChange={(e) => setNewQuizForm({ ...newQuizForm, opt2: e.target.value })}
+                          className="px-3 py-2 rounded-xl border"
+                        />
+                        <input
+                          type="text"
+                          placeholder="Pilihan D (opsional)"
+                          value={newQuizForm.opt3}
+                          onChange={(e) => setNewQuizForm({ ...newQuizForm, opt3: e.target.value })}
+                          className="px-3 py-2 rounded-xl border"
+                        />
                       </div>
                     )}
 
@@ -4531,18 +4995,25 @@ export default function App() {
                       rows={2}
                       placeholder={
                         newQuizForm.questionType === 'essay'
-                          ? 'Model jawaban ideal & pembahasan teknis untuk soal essay ini...'
+                          ? 'Kunci acuan penilaian essay untuk panduan koreksi Admin...'
                           : 'Penjelasan / Pembahasan detail untuk soal ini...'
                       }
                       value={newQuizForm.explanation}
-                      onChange={(e) => setNewQuizForm({ ...newQuizForm, explanation: e.target.value })}
+                      onChange={(e) =>
+                        setNewQuizForm({ ...newQuizForm, explanation: e.target.value })
+                      }
                       className="w-full px-3 py-2 rounded-xl border"
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       {newQuizForm.questionType === 'mcq' ? (
                         <select
                           value={newQuizForm.correctIndex}
-                          onChange={(e) => setNewQuizForm({ ...newQuizForm, correctIndex: Number(e.target.value) })}
+                          onChange={(e) =>
+                            setNewQuizForm({
+                              ...newQuizForm,
+                              correctIndex: Number(e.target.value)
+                            })
+                          }
                           className="px-3 py-2 rounded-xl border bg-white font-bold"
                         >
                           <option value={0}>Jawaban Benar: Pilihan A</option>
@@ -4552,7 +5023,7 @@ export default function App() {
                         </select>
                       ) : (
                         <span className="text-[11px] text-slate-600 font-semibold">
-                          Soal essay dinilai otomatis dari kata kunci teknis yang tercantum.
+                          Soal essay akan masuk antrean koreksi Admin sebelum dinyatakan lulus.
                         </span>
                       )}
                       <div className="flex flex-wrap items-center gap-2">
@@ -4563,7 +5034,10 @@ export default function App() {
                         >
                           + Tambah ke Daftar Soal ({draftSessionQuestions.length})
                         </button>
-                        <button type="submit" className="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-bold">
+                        <button
+                          type="submit"
+                          className="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-bold"
+                        >
                           Simpan Sesi Quiz
                         </button>
                       </div>
@@ -4575,7 +5049,7 @@ export default function App() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h4 className="font-extrabold text-slate-900">
                       {isAdmin
-                        ? `Rekap Nilai Peserta & Sertifikat (${adminFilteredAttempts.length} Hasil)`
+                        ? `Rekap Nilai Peserta, Koreksi Essay & Sertifikat (${adminFilteredAttempts.length} Hasil)`
                         : 'Riwayat Hasil Quiz & Sertifikat Saya'}
                     </h4>
                     {isAdmin && (
@@ -4587,7 +5061,9 @@ export default function App() {
                         >
                           <option value="ALL">Semua Sesi Quiz</option>
                           {quizSessions.map((qz) => (
-                            <option key={qz.id} value={qz.id}>{qz.title}</option>
+                            <option key={qz.id} value={qz.id}>
+                              {qz.title}
+                            </option>
                           ))}
                         </select>
                         <button
@@ -4615,81 +5091,146 @@ export default function App() {
                             <th className="p-3 font-extrabold">Sesi Quiz</th>
                             <th className="p-3 font-extrabold">Skor</th>
                             <th className="p-3 font-extrabold">Status</th>
-                            <th className="p-3 font-extrabold">Sertifikat</th>
+                            <th className="p-3 font-extrabold">Koreksi / Sertifikat</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-rose-100">
-                          {adminFilteredAttempts.map((att) => (
-                            <tr key={att.id} className="hover:bg-rose-50/40">
-                              <td className="p-3 font-extrabold text-slate-900">
-                                {att.participantName}
-                                <span className="block text-[10px] font-normal text-slate-500">{att.company}</span>
-                              </td>
-                              <td className="p-3 text-slate-700">
-                                {att.role}
-                                <span className="block text-[10px] text-slate-500">{att.city}</span>
-                              </td>
-                              <td className="p-3 text-slate-800 font-semibold">
-                                {att.quizTitle}
-                                <span className="block text-[10px] text-slate-400">{att.periodLabel}</span>
-                              </td>
-                              <td className="p-3 font-extrabold text-slate-900">
-                                {att.score}% <span className="text-[10px] font-normal text-slate-500">({att.correctCount}/{att.totalQ})</span>
-                              </td>
-                              <td className="p-3">
-                                <span
-                                  className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${
-                                    att.passed ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                                  }`}
-                                >
-                                  {att.passed ? 'LULUS' : 'BELUM LULUS'}
-                                </span>
-                              </td>
-                              <td className="p-3">
-                                {att.passed && att.certData ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => setEarnedCertificate(att.certData)}
-                                    className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-[#c8102e] font-extrabold text-[11px]"
+                          {adminFilteredAttempts.map((att) => {
+                            const isPending = att.status === 'MENUNGGU_KOREKSI';
+                            return (
+                              <tr key={att.id} className="hover:bg-rose-50/40">
+                                <td className="p-3 font-extrabold text-slate-900">
+                                  {att.participantName}
+                                  <span className="block text-[10px] font-normal text-slate-500">
+                                    {att.company}
+                                  </span>
+                                </td>
+                                <td className="p-3 text-slate-700">
+                                  {att.role}
+                                  <span className="block text-[10px] text-slate-500">
+                                    {att.city}
+                                  </span>
+                                </td>
+                                <td className="p-3 text-slate-800 font-semibold">
+                                  {att.quizTitle}
+                                  <span className="block text-[10px] text-slate-400">
+                                    {att.periodLabel}
+                                  </span>
+                                </td>
+                                <td className="p-3 font-extrabold text-slate-900">
+                                  {isPending ? (
+                                    <span className="text-[11px] text-sky-800">
+                                      MCQ: {att.provisionalMcqScore ?? att.score}% (Essay Belum)
+                                    </span>
+                                  ) : (
+                                    <>
+                                      {att.score}%{' '}
+                                      {att.essayScore !== undefined && (
+                                        <span className="block text-[10px] font-normal text-slate-500">
+                                          Essay: {att.essayScore}%
+                                        </span>
+                                      )}
+                                    </>
+                                  )}
+                                </td>
+                                <td className="p-3">
+                                  <span
+                                    className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${
+                                      isPending
+                                        ? 'bg-sky-100 text-sky-900'
+                                        : att.passed
+                                        ? 'bg-emerald-100 text-emerald-800'
+                                        : 'bg-amber-100 text-amber-800'
+                                    }`}
                                   >
-                                    {att.certNo}
-                                  </button>
-                                ) : (
-                                  <span className="text-slate-400">-</span>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
+                                    {isPending
+                                      ? 'MENUNGGU KOREKSI'
+                                      : att.passed
+                                      ? 'LULUS'
+                                      : 'TIDAK LULUS'}
+                                  </span>
+                                </td>
+                                <td className="p-3">
+                                  {isPending ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setReviewingAttempt(att);
+                                        setEssayScoreDraft(85);
+                                        setEssayFeedbackDraft('');
+                                      }}
+                                      className="px-3 py-1.5 rounded-lg bg-[#c8102e] text-white font-extrabold text-[11px]"
+                                    >
+                                      Koreksi Essay
+                                    </button>
+                                  ) : att.passed && att.certData ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => setEarnedCertificate(att.certData)}
+                                      className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-[#c8102e] font-extrabold text-[11px]"
+                                    >
+                                      {att.certNo}
+                                    </button>
+                                  ) : (
+                                    <span className="text-slate-400">Final (Tidak Lulus)</span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>
                   ) : (
-                    <div className={`grid gap-3 ${isDesktopMode ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'}`}>
-                      {adminFilteredAttempts.map((att) => (
-                        <div key={att.id} className="p-4 rounded-2xl border border-rose-200 bg-white space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <span
-                              className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${
-                                att.passed ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                              }`}
-                            >
-                              {att.passed ? 'LULUS' : 'BELUM LULUS'} &bull; Skor {att.score}%
-                            </span>
-                            <span className="text-[10px] text-slate-400">{att.periodLabel}</span>
+                    <div
+                      className={`grid gap-3 ${
+                        isDesktopMode ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'
+                      }`}
+                    >
+                      {adminFilteredAttempts.map((att) => {
+                        const isPending = att.status === 'MENUNGGU_KOREKSI';
+                        return (
+                          <div
+                            key={att.id}
+                            className="p-4 rounded-2xl border border-rose-200 bg-white space-y-2"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${
+                                  isPending
+                                    ? 'bg-sky-100 text-sky-900'
+                                    : att.passed
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-amber-100 text-amber-800'
+                                }`}
+                              >
+                                {isPending
+                                  ? 'MENUNGGU KOREKSI ESSAY'
+                                  : `${att.passed ? 'LULUS' : 'TIDAK LULUS'} • Skor ${att.score}%`}
+                              </span>
+                              <span className="text-[10px] text-slate-400">{att.periodLabel}</span>
+                            </div>
+                            <p className="font-extrabold text-slate-900">
+                              {att.participantName} ({att.role})
+                            </p>
+                            <p className="text-slate-600">{att.quizTitle}</p>
+                            {att.essayFeedback && (
+                              <p className="p-2 rounded-xl bg-rose-50/70 text-slate-700 text-[11px]">
+                                <strong>Catatan Koreksi Admin:</strong> {att.essayFeedback}
+                              </p>
+                            )}
+                            {!isPending && att.passed && att.certData && (
+                              <button
+                                type="button"
+                                onClick={() => setEarnedCertificate(att.certData)}
+                                className="w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-[#c8102e] font-extrabold"
+                              >
+                                Lihat Sertifikat ({att.certNo})
+                              </button>
+                            )}
                           </div>
-                          <p className="font-extrabold text-slate-900">{att.participantName} ({att.role})</p>
-                          <p className="text-slate-600">{att.quizTitle}</p>
-                          {att.passed && att.certData && (
-                            <button
-                              type="button"
-                              onClick={() => setEarnedCertificate(att.certData)}
-                              className="w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-[#c8102e] font-extrabold"
-                            >
-                              Lihat Sertifikat ({att.certNo})
-                            </button>
-                          )}
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -4759,7 +5300,9 @@ export default function App() {
                             maxLength={2}
                             placeholder="05"
                             value={newsForm.dayBadge}
-                            onChange={(e) => setNewsForm({ ...newsForm, dayBadge: e.target.value })}
+                            onChange={(e) =>
+                              setNewsForm({ ...newsForm, dayBadge: e.target.value })
+                            }
                             className="w-full px-3 py-2 rounded-xl border bg-white"
                           />
                         </div>
@@ -4771,7 +5314,9 @@ export default function App() {
                             type="text"
                             placeholder="2026.12"
                             value={newsForm.monthYearBadge}
-                            onChange={(e) => setNewsForm({ ...newsForm, monthYearBadge: e.target.value })}
+                            onChange={(e) =>
+                              setNewsForm({ ...newsForm, monthYearBadge: e.target.value })
+                            }
                             className="w-full px-3 py-2 rounded-xl border bg-white"
                           />
                         </div>
@@ -4808,12 +5353,17 @@ export default function App() {
                   </form>
                 )}
 
-                <div className={`grid gap-5 ${isDesktopMode ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'}`}>
+                <div
+                  className={`grid gap-5 ${
+                    isDesktopMode ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
+                  }`}
+                >
                   {filteredDiruiNews.map((item) => (
                     <article
                       key={item.id}
                       onClick={() => {
-                        if (item.sourceUrl) window.open(item.sourceUrl, '_blank', 'noopener,noreferrer');
+                        if (item.sourceUrl)
+                          window.open(item.sourceUrl, '_blank', 'noopener,noreferrer');
                       }}
                       className="cursor-pointer bg-white rounded-2xl border border-rose-200 shadow-sm hover:shadow-md transition overflow-hidden flex flex-col justify-between"
                     >
@@ -4826,7 +5376,9 @@ export default function App() {
                           />
                           <div className="absolute top-3 right-3 bg-orange-500 text-white rounded-lg px-2.5 py-1 text-center leading-tight shadow">
                             <div className="text-base font-extrabold">{item.dayBadge || '05'}</div>
-                            <div className="text-[10px] font-semibold">{item.monthYearBadge || '2026.12'}</div>
+                            <div className="text-[10px] font-semibold">
+                              {item.monthYearBadge || '2026.12'}
+                            </div>
                           </div>
                         </div>
 
@@ -4840,8 +5392,12 @@ export default function App() {
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setDiruiNewsList((prev) => prev.filter((x) => x.id !== item.id));
-                                  setCloudNewsList((prev) => prev.filter((x) => x.id !== item.id));
+                                  setDiruiNewsList((prev) =>
+                                    prev.filter((x) => x.id !== item.id)
+                                  );
+                                  setCloudNewsList((prev) =>
+                                    prev.filter((x) => x.id !== item.id)
+                                  );
                                   recordAdminActivity(`Hapus berita DIRUI: ${item.title}`);
                                   deleteDoc(doc(db, 'dirui_news', item.id)).catch(() => {});
                                 }}
@@ -4875,7 +5431,8 @@ export default function App() {
                 <div>
                   <h2 className="text-lg font-extrabold text-slate-900">Artikel Klinis</h2>
                   <p className="text-xs text-slate-500">
-                    Input link artikel klinis &amp; tampilkan dalam format kartu yang bisa langsung dibuka.
+                    Input link artikel klinis &amp; tampilkan dalam format kartu yang bisa langsung
+                    dibuka.
                   </p>
                 </div>
 
@@ -4894,7 +5451,9 @@ export default function App() {
                           required
                           placeholder="https://..."
                           value={clinicalForm.sourceUrl}
-                          onChange={(e) => setClinicalForm({ ...clinicalForm, sourceUrl: e.target.value })}
+                          onChange={(e) =>
+                            setClinicalForm({ ...clinicalForm, sourceUrl: e.target.value })
+                          }
                           className="w-full px-3 py-2 rounded-xl border bg-white"
                         />
                       </div>
@@ -4907,7 +5466,9 @@ export default function App() {
                           required
                           placeholder="Judul artikel klinis..."
                           value={clinicalForm.title}
-                          onChange={(e) => setClinicalForm({ ...clinicalForm, title: e.target.value })}
+                          onChange={(e) =>
+                            setClinicalForm({ ...clinicalForm, title: e.target.value })
+                          }
                           className="w-full px-3 py-2 rounded-xl border bg-white"
                         />
                       </div>
@@ -4919,7 +5480,9 @@ export default function App() {
                           type="url"
                           placeholder="https://..."
                           value={clinicalForm.imageUrl}
-                          onChange={(e) => setClinicalForm({ ...clinicalForm, imageUrl: e.target.value })}
+                          onChange={(e) =>
+                            setClinicalForm({ ...clinicalForm, imageUrl: e.target.value })
+                          }
                           className="w-full px-3 py-2 rounded-xl border bg-white"
                         />
                       </div>
@@ -4933,7 +5496,9 @@ export default function App() {
                             maxLength={2}
                             placeholder="05"
                             value={clinicalForm.dayBadge}
-                            onChange={(e) => setClinicalForm({ ...clinicalForm, dayBadge: e.target.value })}
+                            onChange={(e) =>
+                              setClinicalForm({ ...clinicalForm, dayBadge: e.target.value })
+                            }
                             className="w-full px-3 py-2 rounded-xl border bg-white"
                           />
                         </div>
@@ -4945,7 +5510,12 @@ export default function App() {
                             type="text"
                             placeholder="2026.12"
                             value={clinicalForm.monthYearBadge}
-                            onChange={(e) => setClinicalForm({ ...clinicalForm, monthYearBadge: e.target.value })}
+                            onChange={(e) =>
+                              setClinicalForm({
+                                ...clinicalForm,
+                                monthYearBadge: e.target.value
+                              })
+                            }
                             className="w-full px-3 py-2 rounded-xl border bg-white"
                           />
                         </div>
@@ -4960,7 +5530,9 @@ export default function App() {
                         rows={2}
                         placeholder="Ringkasan singkat isi artikel klinis..."
                         value={clinicalForm.excerpt}
-                        onChange={(e) => setClinicalForm({ ...clinicalForm, excerpt: e.target.value })}
+                        onChange={(e) =>
+                          setClinicalForm({ ...clinicalForm, excerpt: e.target.value })
+                        }
                         className="w-full px-3 py-2 rounded-xl border bg-white"
                       />
                     </div>
@@ -4982,12 +5554,17 @@ export default function App() {
                   </form>
                 )}
 
-                <div className={`grid gap-5 ${isDesktopMode ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'}`}>
+                <div
+                  className={`grid gap-5 ${
+                    isDesktopMode ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
+                  }`}
+                >
                   {filteredClinicalArticles.map((item) => (
                     <article
                       key={item.id}
                       onClick={() => {
-                        if (item.sourceUrl) window.open(item.sourceUrl, '_blank', 'noopener,noreferrer');
+                        if (item.sourceUrl)
+                          window.open(item.sourceUrl, '_blank', 'noopener,noreferrer');
                       }}
                       className="cursor-pointer bg-white rounded-2xl border border-rose-200 shadow-sm hover:shadow-md transition overflow-hidden flex flex-col justify-between"
                     >
@@ -5000,7 +5577,9 @@ export default function App() {
                           />
                           <div className="absolute top-3 right-3 bg-orange-500 text-white rounded-lg px-2.5 py-1 text-center leading-tight shadow">
                             <div className="text-base font-extrabold">{item.dayBadge || '05'}</div>
-                            <div className="text-[10px] font-semibold">{item.monthYearBadge || '2026.12'}</div>
+                            <div className="text-[10px] font-semibold">
+                              {item.monthYearBadge || '2026.12'}
+                            </div>
                           </div>
                         </div>
 
@@ -5014,10 +5593,16 @@ export default function App() {
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setClinicalArticles((prev) => prev.filter((x) => x.id !== item.id));
-                                  setCloudClinicalArticles((prev) => prev.filter((x) => x.id !== item.id));
+                                  setClinicalArticles((prev) =>
+                                    prev.filter((x) => x.id !== item.id)
+                                  );
+                                  setCloudClinicalArticles((prev) =>
+                                    prev.filter((x) => x.id !== item.id)
+                                  );
                                   recordAdminActivity(`Hapus artikel klinis: ${item.title}`);
-                                  deleteDoc(doc(db, 'clinical_articles', item.id)).catch(() => {});
+                                  deleteDoc(doc(db, 'clinical_articles', item.id)).catch(
+                                    () => {}
+                                  );
                                 }}
                                 className="text-[11px] font-bold text-[#c8102e] hover:underline"
                               >
@@ -5072,7 +5657,10 @@ export default function App() {
                     <tbody className="divide-y divide-rose-100 bg-white">
                       {filteredSpecs.length === 0 ? (
                         <tr>
-                          <td colSpan={isAdmin ? 8 : 7} className="p-4 text-center text-slate-500">
+                          <td
+                            colSpan={isAdmin ? 8 : 7}
+                            className="p-4 text-center text-slate-500"
+                          >
                             Belum ada spesifikasi untuk {selectedToolType} / {selectedModel}.
                           </td>
                         </tr>
@@ -5086,11 +5674,17 @@ export default function App() {
                               {sp.model}
                             </td>
                             <td className="p-3 text-slate-700 min-w-[180px]">{sp.principle}</td>
-                            <td className="p-3 text-slate-700 min-w-[160px]">{sp.parametersAndThroughput}</td>
+                            <td className="p-3 text-slate-700 min-w-[160px]">
+                              {sp.parametersAndThroughput}
+                            </td>
                             <td className="p-3 text-slate-700 min-w-[150px]">{sp.sampleSpec}</td>
                             <td className="p-3 text-slate-700 min-w-[160px]">{sp.reagentSpec}</td>
-                            <td className="p-3 text-slate-700 min-w-[150px]">{sp.calibrationAndQc}</td>
-                            <td className="p-3 text-slate-700 min-w-[170px]">{sp.interfaceAndPower}</td>
+                            <td className="p-3 text-slate-700 min-w-[150px]">
+                              {sp.calibrationAndQc}
+                            </td>
+                            <td className="p-3 text-slate-700 min-w-[170px]">
+                              {sp.interfaceAndPower}
+                            </td>
                             {isAdmin && (
                               <td className="p-3">
                                 <button
@@ -5110,19 +5704,76 @@ export default function App() {
                 </div>
 
                 {isAdmin && (
-                  <form onSubmit={handleAddSpecRow} className="p-4 rounded-2xl border border-rose-200 bg-rose-50/40 space-y-3 text-xs">
+                  <form
+                    onSubmit={handleAddSpecRow}
+                    className="p-4 rounded-2xl border border-rose-200 bg-rose-50/40 space-y-3 text-xs"
+                  >
                     <h3 className="font-extrabold text-slate-900">
                       + Tambah Spesifikasi ({selectedToolType} • {selectedModel || '-'})
                     </h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                      <input type="text" placeholder="Prinsip & Metode" value={newSpecForm.principle} onChange={(e) => setNewSpecForm({ ...newSpecForm, principle: e.target.value })} className="px-3 py-2 rounded-xl border bg-white" />
-                      <input type="text" placeholder="Parameter & Throughput" value={newSpecForm.parametersAndThroughput} onChange={(e) => setNewSpecForm({ ...newSpecForm, parametersAndThroughput: e.target.value })} className="px-3 py-2 rounded-xl border bg-white" />
-                      <input type="text" placeholder="Sampel & Aspirasi" value={newSpecForm.sampleSpec} onChange={(e) => setNewSpecForm({ ...newSpecForm, sampleSpec: e.target.value })} className="px-3 py-2 rounded-xl border bg-white" />
-                      <input type="text" placeholder="Reagen & Kompartemen" value={newSpecForm.reagentSpec} onChange={(e) => setNewSpecForm({ ...newSpecForm, reagentSpec: e.target.value })} className="px-3 py-2 rounded-xl border bg-white" />
-                      <input type="text" placeholder="Kalibrasi & QC" value={newSpecForm.calibrationAndQc} onChange={(e) => setNewSpecForm({ ...newSpecForm, calibrationAndQc: e.target.value })} className="px-3 py-2 rounded-xl border bg-white" />
-                      <input type="text" placeholder="LIS, Daya & Dimensi" value={newSpecForm.interfaceAndPower} onChange={(e) => setNewSpecForm({ ...newSpecForm, interfaceAndPower: e.target.value })} className="px-3 py-2 rounded-xl border bg-white" />
+                      <input
+                        type="text"
+                        placeholder="Prinsip & Metode"
+                        value={newSpecForm.principle}
+                        onChange={(e) =>
+                          setNewSpecForm({ ...newSpecForm, principle: e.target.value })
+                        }
+                        className="px-3 py-2 rounded-xl border bg-white"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Parameter & Throughput"
+                        value={newSpecForm.parametersAndThroughput}
+                        onChange={(e) =>
+                          setNewSpecForm({
+                            ...newSpecForm,
+                            parametersAndThroughput: e.target.value
+                          })
+                        }
+                        className="px-3 py-2 rounded-xl border bg-white"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Sampel & Aspirasi"
+                        value={newSpecForm.sampleSpec}
+                        onChange={(e) =>
+                          setNewSpecForm({ ...newSpecForm, sampleSpec: e.target.value })
+                        }
+                        className="px-3 py-2 rounded-xl border bg-white"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Reagen & Kompartemen"
+                        value={newSpecForm.reagentSpec}
+                        onChange={(e) =>
+                          setNewSpecForm({ ...newSpecForm, reagentSpec: e.target.value })
+                        }
+                        className="px-3 py-2 rounded-xl border bg-white"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Kalibrasi & QC"
+                        value={newSpecForm.calibrationAndQc}
+                        onChange={(e) =>
+                          setNewSpecForm({ ...newSpecForm, calibrationAndQc: e.target.value })
+                        }
+                        className="px-3 py-2 rounded-xl border bg-white"
+                      />
+                      <input
+                        type="text"
+                        placeholder="LIS, Daya & Dimensi"
+                        value={newSpecForm.interfaceAndPower}
+                        onChange={(e) =>
+                          setNewSpecForm({ ...newSpecForm, interfaceAndPower: e.target.value })
+                        }
+                        className="px-3 py-2 rounded-xl border bg-white"
+                      />
                     </div>
-                    <button type="submit" className="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-bold">
+                    <button
+                      type="submit"
+                      className="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-bold"
+                    >
                       Simpan Spesifikasi Alat
                     </button>
                   </form>
@@ -5135,7 +5786,8 @@ export default function App() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-lg font-extrabold text-slate-900">
-                      QC &amp; Calibrator — Kit Insert Terbaru ({selectedToolType} • {selectedModel || 'Semua'})
+                      QC &amp; Calibrator — Kit Insert Terbaru ({selectedToolType} •{' '}
+                      {selectedModel || 'Semua'})
                     </h2>
                     <p className="text-xs text-slate-500">
                       Khusus upload dan unduh kit insert QC / Calibrator terbaru per model.
@@ -5152,9 +5804,13 @@ export default function App() {
                 </div>
 
                 {isAdmin && (
-                  <form onSubmit={handleSaveQcInsert} className="p-4 rounded-2xl border border-rose-200 bg-rose-50/40 space-y-3 text-xs">
+                  <form
+                    onSubmit={handleSaveQcInsert}
+                    className="p-4 rounded-2xl border border-rose-200 bg-rose-50/40 space-y-3 text-xs"
+                  >
                     <p className="font-extrabold text-slate-900">
-                      Upload Kit Insert QC / Calibrator Baru ({selectedToolType} • {selectedModel || '-'})
+                      Upload Kit Insert QC / Calibrator Baru ({selectedToolType} •{' '}
+                      {selectedModel || '-'})
                     </p>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                       <input
@@ -5162,20 +5818,26 @@ export default function App() {
                         required
                         placeholder="Judul Kit Insert QC / Calibrator"
                         value={qcInsertForm.title}
-                        onChange={(e) => setQcInsertForm({ ...qcInsertForm, title: e.target.value })}
+                        onChange={(e) =>
+                          setQcInsertForm({ ...qcInsertForm, title: e.target.value })
+                        }
                         className="px-3 py-2 rounded-xl border bg-white"
                       />
                       <input
                         type="text"
                         placeholder="Nomor Lot (contoh: LOT-HEM-2026-03)"
                         value={qcInsertForm.lotNumber}
-                        onChange={(e) => setQcInsertForm({ ...qcInsertForm, lotNumber: e.target.value })}
+                        onChange={(e) =>
+                          setQcInsertForm({ ...qcInsertForm, lotNumber: e.target.value })
+                        }
                         className="px-3 py-2 rounded-xl border bg-white"
                       />
                       <input
                         type="date"
                         value={qcInsertForm.expiryDate}
-                        onChange={(e) => setQcInsertForm({ ...qcInsertForm, expiryDate: e.target.value })}
+                        onChange={(e) =>
+                          setQcInsertForm({ ...qcInsertForm, expiryDate: e.target.value })
+                        }
                         className="px-3 py-2 rounded-xl border bg-white"
                       />
                     </div>
@@ -5183,13 +5845,19 @@ export default function App() {
                       type="text"
                       placeholder="Catatan kit insert / nilai acuan..."
                       value={qcInsertForm.notes}
-                      onChange={(e) => setQcInsertForm({ ...qcInsertForm, notes: e.target.value })}
+                      onChange={(e) =>
+                        setQcInsertForm({ ...qcInsertForm, notes: e.target.value })
+                      }
                       className="w-full px-3 py-2 rounded-xl border bg-white"
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <label className="px-3.5 py-2 rounded-xl border border-rose-200 bg-white font-bold text-[#c8102e] inline-flex items-center gap-1.5 cursor-pointer">
                         <Upload className="w-4 h-4" />
-                        <span>{qcInsertForm.fileName ? `Insert: ${qcInsertForm.fileName}` : 'Pilih File Kit Insert (PDF / Gambar)'}</span>
+                        <span>
+                          {qcInsertForm.fileName
+                            ? `Insert: ${qcInsertForm.fileName}`
+                            : 'Pilih File Kit Insert (PDF / Gambar)'}
+                        </span>
                         <input
                           type="file"
                           accept=".pdf,.doc,.docx,.xls,.xlsx,image/*"
@@ -5197,22 +5865,36 @@ export default function App() {
                             const f = e.target.files?.[0];
                             if (!f) return;
                             const url = await readFileAsDataUrl(f);
-                            setQcInsertForm((prev) => ({ ...prev, fileName: f.name, fileUrl: url }));
+                            setQcInsertForm((prev) => ({
+                              ...prev,
+                              fileName: f.name,
+                              fileUrl: url
+                            }));
                             e.target.value = '';
                           }}
                           className="hidden"
                         />
                       </label>
-                      <button type="submit" className="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-bold">
+                      <button
+                        type="submit"
+                        className="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-bold"
+                      >
                         Simpan Kit Insert QC
                       </button>
                     </div>
                   </form>
                 )}
 
-                <div className={`grid gap-3 text-xs ${isDesktopMode ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'}`}>
+                <div
+                  className={`grid gap-3 text-xs ${
+                    isDesktopMode ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'
+                  }`}
+                >
                   {filteredQcInserts.map((qc) => (
-                    <div key={qc.id} className="p-4 rounded-2xl border border-rose-200 bg-white space-y-2.5 flex flex-col justify-between">
+                    <div
+                      key={qc.id}
+                      className="p-4 rounded-2xl border border-rose-200 bg-white space-y-2.5 flex flex-col justify-between"
+                    >
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <span className="px-2 py-0.5 rounded bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold">
@@ -5234,7 +5916,8 @@ export default function App() {
                         <h4 className="font-extrabold text-slate-900">{qc.title}</h4>
                         <p className="text-slate-600">{qc.notes}</p>
                         <p className="text-[11px] text-slate-500">
-                          Exp: <strong>{qc.expiryDate}</strong> {qc.fileName ? `• ${qc.fileName}` : ''}
+                          Exp: <strong>{qc.expiryDate}</strong>{' '}
+                          {qc.fileName ? `• ${qc.fileName}` : ''}
                         </p>
                       </div>
                       <div className="pt-2 border-t border-rose-100 flex items-center gap-2">
@@ -5264,11 +5947,16 @@ export default function App() {
                 </div>
 
                 {isAdmin && (
-                  <form onSubmit={handleAddTrainingSchedule} className="p-4 rounded-2xl border border-rose-200 bg-rose-50/40 space-y-3 text-xs">
+                  <form
+                    onSubmit={handleAddTrainingSchedule}
+                    className="p-4 rounded-2xl border border-rose-200 bg-rose-50/40 space-y-3 text-xs"
+                  >
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                       <select
                         value={trainingForm.kind}
-                        onChange={(e) => setTrainingForm({ ...trainingForm, kind: e.target.value })}
+                        onChange={(e) =>
+                          setTrainingForm({ ...trainingForm, kind: e.target.value })
+                        }
                         className="px-3 py-2 rounded-xl border bg-white font-bold"
                       >
                         <option value="Jadwal Resmi">Input Jadwal Training</option>
@@ -5279,7 +5967,9 @@ export default function App() {
                         required
                         placeholder="Topik Training (contoh: Training Aplikasi FUS-3000P)"
                         value={trainingForm.title}
-                        onChange={(e) => setTrainingForm({ ...trainingForm, title: e.target.value })}
+                        onChange={(e) =>
+                          setTrainingForm({ ...trainingForm, title: e.target.value })
+                        }
                         className="md:col-span-2 px-3 py-2 rounded-xl border bg-white"
                       />
                     </div>
@@ -5288,22 +5978,30 @@ export default function App() {
                         type="text"
                         placeholder="Nama RS / Lab / Fasilitas"
                         value={trainingForm.facility}
-                        onChange={(e) => setTrainingForm({ ...trainingForm, facility: e.target.value })}
+                        onChange={(e) =>
+                          setTrainingForm({ ...trainingForm, facility: e.target.value })
+                        }
                         className="px-3 py-2 rounded-xl border bg-white"
                       />
                       <select
                         value={trainingForm.city}
-                        onChange={(e) => setTrainingForm({ ...trainingForm, city: e.target.value })}
+                        onChange={(e) =>
+                          setTrainingForm({ ...trainingForm, city: e.target.value })
+                        }
                         className="px-3 py-2 rounded-xl border bg-white font-semibold"
                       >
                         {INDONESIA_REGIONS.map((reg) => (
-                          <option key={reg} value={reg}>{reg}</option>
+                          <option key={reg} value={reg}>
+                            {reg}
+                          </option>
                         ))}
                       </select>
                       <input
                         type="date"
                         value={trainingForm.date}
-                        onChange={(e) => setTrainingForm({ ...trainingForm, date: e.target.value })}
+                        onChange={(e) =>
+                          setTrainingForm({ ...trainingForm, date: e.target.value })
+                        }
                         className="px-3 py-2 rounded-xl border bg-white"
                       />
                     </div>
@@ -5311,18 +6009,30 @@ export default function App() {
                       type="text"
                       placeholder="Catatan kebutuhan training..."
                       value={trainingForm.notes}
-                      onChange={(e) => setTrainingForm({ ...trainingForm, notes: e.target.value })}
+                      onChange={(e) =>
+                        setTrainingForm({ ...trainingForm, notes: e.target.value })
+                      }
                       className="w-full px-3 py-2 rounded-xl border bg-white"
                     />
-                    <button type="submit" className="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-bold">
+                    <button
+                      type="submit"
+                      className="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-bold"
+                    >
                       Simpan {trainingForm.kind}
                     </button>
                   </form>
                 )}
 
-                <div className={`grid gap-3 text-xs ${isDesktopMode ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'}`}>
+                <div
+                  className={`grid gap-3 text-xs ${
+                    isDesktopMode ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'
+                  }`}
+                >
                   {trainingSchedules.map((trn) => (
-                    <div key={trn.id} className="p-4 rounded-2xl border border-rose-200 bg-white space-y-1.5">
+                    <div
+                      key={trn.id}
+                      className="p-4 rounded-2xl border border-rose-200 bg-white space-y-1.5"
+                    >
                       <div className="flex items-center justify-between gap-2">
                         <span className="px-2 py-0.5 rounded bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold">
                           {trn.kind} &bull; {trn.status}
@@ -5330,8 +6040,12 @@ export default function App() {
                         <span className="text-[11px] font-bold text-slate-500">{trn.date}</span>
                       </div>
                       <h4 className="font-extrabold text-slate-900">{trn.title}</h4>
-                      <p className="text-slate-700 font-semibold">{trn.facility} — {trn.city}</p>
-                      <p className="text-slate-500">Alat: <strong>{trn.instrument}</strong> &bull; PIC: {trn.pic}</p>
+                      <p className="text-slate-700 font-semibold">
+                        {trn.facility} — {trn.city}
+                      </p>
+                      <p className="text-slate-500">
+                        Alat: <strong>{trn.instrument}</strong> &bull; PIC: {trn.pic}
+                      </p>
                       <p className="text-slate-600">{trn.notes}</p>
                     </div>
                   ))}
@@ -5353,197 +6067,218 @@ export default function App() {
                     </h2>
                     <p className="text-xs text-slate-500">
                       {activeModuleMenu === 'Master Product'
-                        ? 'Penyimpanan arsip User Manual, Service Manual, SOP, dan dokumen teknis — tersimpan dan bisa langsung dibuka.'
-                        : `Kelola dan buka langsung dokumen/materi ${activeModuleMenu}.`}
+                        ? 'Khusus untuk User Manual & Service Manual (terpisah dari Spesification Alat).'
+                        : 'Materi & lampiran tersimpan permanen dan dapat dibuka kapan saja.'}
                     </p>
                   </div>
 
                   {isAdmin && (
-                    <form onSubmit={handleSaveModuleDoc} className="p-4 rounded-2xl border border-rose-200 bg-rose-50/40 space-y-3 text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="font-extrabold text-slate-900">
-                          Upload &amp; Simpan ({selectedToolType} • {selectedModel || '-'})
-                        </span>
-                        {uploadStatusMsg && (
-                          <span className="text-[11px] font-bold text-emerald-700">{uploadStatusMsg}</span>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                        {activeModuleMenu === 'Master Product' && (
+                    <form
+                      onSubmit={handleSaveModuleDoc}
+                      className="p-4 rounded-2xl border border-rose-200 bg-rose-50/40 space-y-3 text-xs"
+                    >
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                        {activeModuleMenu === 'Master Product' ? (
                           <select
                             value={docForm.docCategory}
-                            onChange={(e) => setDocForm({ ...docForm, docCategory: e.target.value })}
+                            onChange={(e) =>
+                              setDocForm({ ...docForm, docCategory: e.target.value })
+                            }
                             className="px-3 py-2 rounded-xl border bg-white font-bold"
                           >
                             <option value="User Manual">User Manual</option>
                             <option value="Service Manual">Service Manual</option>
-                            <option value="SOP / Installation">SOP / Installation</option>
-                            <option value="Wiring / Fluidics">Wiring / Fluidics</option>
                           </select>
+                        ) : (
+                          <input
+                            type="text"
+                            readOnly
+                            value={activeModuleMenu || ''}
+                            className="px-3 py-2 rounded-xl border bg-slate-100 font-bold text-slate-700"
+                          />
                         )}
                         <input
                           type="text"
                           required
-                          placeholder="Judul Dokumen / Materi"
+                          placeholder={`Judul ${activeModuleMenu}...`}
                           value={docForm.title}
                           onChange={(e) => setDocForm({ ...docForm, title: e.target.value })}
-                          className={`${activeModuleMenu === 'Master Product' ? 'md:col-span-2' : 'md:col-span-3'} px-3 py-2 rounded-xl border bg-white`}
+                          className="px-3 py-2 rounded-xl border bg-white"
                         />
                       </div>
 
                       <textarea
                         rows={2}
-                        placeholder="Ringkasan / isi informasi..."
+                        placeholder="Deskripsi ringkas..."
                         value={docForm.desc}
                         onChange={(e) => setDocForm({ ...docForm, desc: e.target.value })}
                         className="w-full px-3 py-2 rounded-xl border bg-white"
                       />
 
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <label className="px-3.5 py-2 rounded-xl border border-rose-200 bg-white font-bold text-[#c8102e] inline-flex items-center gap-1.5 cursor-pointer">
-                            <Upload className="w-4 h-4" />
-                            <span>{docForm.fileName ? `Dokumen: ${docForm.fileName}` : 'Upload Dokumen'}</span>
-                            <input
-                              type="file"
-                              accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,image/*"
-                              onChange={handleModuleFilePick}
-                              className="hidden"
-                            />
-                          </label>
-                        </div>
-
-                        <button type="submit" className="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-bold">
-                          Simpan
+                        <label className="px-3.5 py-2 rounded-xl border border-rose-200 bg-white font-bold text-[#c8102e] inline-flex items-center gap-1.5 cursor-pointer">
+                          <Upload className="w-4 h-4" />
+                          <span>
+                            {docForm.fileName
+                              ? `Terpilih: ${docForm.fileName}`
+                              : 'Pilih Dokumen (PDF / PPTX / DOCX / XLSX)'}
+                          </span>
+                          <input
+                            type="file"
+                            accept=".pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,image/*"
+                            onChange={handleModuleFilePick}
+                            className="hidden"
+                          />
+                        </label>
+                        <button
+                          type="submit"
+                          className="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-bold"
+                        >
+                          Simpan Permanen
                         </button>
                       </div>
+                      {uploadStatusMsg && (
+                        <p className="text-[11px] font-bold text-emerald-700">
+                          {uploadStatusMsg}
+                        </p>
+                      )}
                     </form>
                   )}
 
-                  <div className={`grid gap-4 text-xs ${isDesktopMode ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'}`}>
-                    {filteredMenuItems.map((item) => (
-                      <div key={item.id} className="p-4 rounded-2xl border border-rose-200 bg-white space-y-2.5 flex flex-col justify-between">
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="px-2 py-0.5 rounded bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold">
-                              {item.docCategory || item.menu} &bull; {item.instrument}
-                            </span>
-                            {isAdmin && (
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteModuleDoc(item.id)}
-                                className="p-1 rounded-lg bg-rose-50 text-[#c8102e]"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                  {activeModuleMenu === 'Master Product' && (
+                    <div className="p-4 rounded-2xl border border-rose-200 bg-white space-y-2.5 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-sm font-extrabold text-[#9e0b24]">
+                          Arsip Google Drive DIRUI ({driveItems.length} File)
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => syncDiruiDrive(searchQuery)}
+                          disabled={driveSyncing}
+                          className="px-3 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-[#c8102e] font-extrabold border border-rose-200"
+                        >
+                          {driveSyncing ? 'Menyinkronkan...' : 'Refresh Drive'}
+                        </button>
+                      </div>
+
+                      {driveItems.length === 0 ? (
+                        <p className="text-slate-500">
+                          {driveSyncing
+                            ? 'Memuat daftar file dari Google Drive...'
+                            : 'Belum ada file ditemukan atau sedang menunggu sinkronisasi.'}
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                          {driveItems.map((item) => (
+                            <div
+                              key={item.id}
+                              className="p-3 rounded-xl border border-rose-100 bg-rose-50/40 flex items-center justify-between gap-2"
+                            >
+                              <div className="min-w-0">
+                                <p className="font-extrabold text-slate-900 truncate">
+                                  {item.name}
+                                </p>
+                                <p className="text-[11px] text-slate-500">
+                                  Diperbarui:{' '}
+                                  {item.updatedAt
+                                    ? new Date(item.updatedAt).toLocaleDateString('id-ID')
+                                    : '-'}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <a
+                                  href={item.previewUrl || item.viewUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="px-2.5 py-1.5 rounded-lg bg-white border border-rose-200 text-[#c8102e] font-bold"
+                                >
+                                  Lihat
+                                </a>
+                                <a
+                                  href={item.downloadUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="px-2.5 py-1.5 rounded-lg bg-[#c8102e] text-white font-bold"
+                                >
+                                  Unduh
+                                </a>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div
+                    className={`grid gap-3 text-xs ${
+                      isDesktopMode ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'
+                    }`}
+                  >
+                    {filteredMenuItems.length === 0 ? (
+                      <p className="col-span-full p-4 rounded-2xl bg-rose-50/50 border border-rose-100 text-slate-500 text-center">
+                        Belum ada dokumen tersimpan untuk filter ini.
+                      </p>
+                    ) : (
+                      filteredMenuItems.map((docItem) => (
+                        <div
+                          key={docItem.id}
+                          className="p-4 rounded-2xl border border-rose-200 bg-white space-y-2.5 flex flex-col justify-between"
+                        >
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="px-2 py-0.5 rounded bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold">
+                                {docItem.docCategory || docItem.menu} &bull;{' '}
+                                {docItem.instrument || 'DIRUI'}
+                              </span>
+                              {isAdmin && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteModuleDoc(docItem.id)}
+                                  className="p-1 rounded bg-rose-50 text-[#c8102e]"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                            <h4 className="font-extrabold text-slate-900">{docItem.title}</h4>
+                            <p className="text-slate-600">{docItem.desc}</p>
+                            {docItem.fileName && (
+                              <p className="text-[11px] font-semibold text-slate-500">
+                                File: {docItem.fileName}
+                              </p>
                             )}
                           </div>
-                          <h4 className="font-extrabold text-sm text-slate-900">{item.title}</h4>
-                          <p className="text-slate-600">{item.desc}</p>
-                          {item.fileName && (
-                            <p className="text-[11px] text-slate-500 font-semibold truncate">
-                              Lampiran: {item.fileName}
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="pt-2 border-t border-rose-100">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenFile(item.title, item.fileName, item.fileUrl || item.mediaUrl)}
-                            className="w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-[#c8102e] font-extrabold inline-flex items-center justify-center gap-1.5"
-                          >
-                            <Eye className="w-3.5 h-3.5" /> Buka File / Media
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {(activeModuleMenu === 'Master Product' || activeModuleMenu === 'Modul Presentasi') && (() => {
-                    const visibleDriveItems = driveItems.filter((item) => {
-                      const itemMenu = item.menu || 'Master Product';
-                      return itemMenu === activeModuleMenu;
-                    });
-                    return (
-                      <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50/40 p-4 space-y-3 text-xs">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div>
-                            <h4 className="font-extrabold text-sm text-slate-900">
-                              File Google Drive — {activeModuleMenu} ({visibleDriveItems.length})
-                            </h4>
-                            <p className="text-[11px] text-slate-500">
-                              Sinkron langsung dari folder Drive khusus {activeModuleMenu}.
-                            </p>
+                          <div className="pt-2 border-t border-rose-100 flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleOpenFile(docItem.title, docItem.fileName, docItem.fileUrl)
+                              }
+                              className="flex-1 py-2 px-3 rounded-xl bg-[#c8102e] text-white font-bold inline-flex items-center justify-center gap-1.5"
+                            >
+                              <Eye className="w-3.5 h-3.5" /> Buka Dokumen
+                            </button>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => syncDiruiDrive(searchQuery)}
-                            disabled={driveSyncing}
-                            className="px-3.5 py-2 rounded-xl bg-[#c8102e] text-white font-bold disabled:opacity-60"
-                          >
-                            {driveSyncing ? 'Sync...' : 'Sync Drive'}
-                          </button>
                         </div>
-
-                        <div className="divide-y divide-rose-100 bg-white rounded-2xl border border-rose-200 px-3">
-                          {visibleDriveItems.length === 0 ? (
-                            <p className="py-4 text-center text-slate-500">
-                              Belum ada file untuk {activeModuleMenu} atau klik <strong>Sync Drive</strong>.
-                            </p>
-                          ) : (
-                            visibleDriveItems.map((item) => (
-                              <div
-                                key={item.id}
-                                className="flex flex-wrap items-center justify-between gap-2 py-2.5"
-                              >
-                                <span className="font-bold text-slate-800 break-all">{item.name}</span>
-                                <div className="flex items-center gap-2 shrink-0">
-                                  <a
-                                    href={item.previewUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="px-3 py-1 rounded-lg border border-rose-200 text-slate-700 font-bold"
-                                  >
-                                    Preview
-                                  </a>
-                                  <a
-                                    href={item.downloadUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold"
-                                  >
-                                    Download
-                                  </a>
-                                </div>
-                              </div>
-                            ))
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })()}
+                      ))
+                    )}
+                  </div>
                 </div>
               )}
           </section>
         )}
 
         {activeNav === 'catalog' && (
-          <section className="w-full space-y-4">
+          <section className="w-full bg-white/95 rounded-3xl p-5 lg:p-6 shadow-sm border border-rose-200 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setActiveNav('home')}
-                  className="p-2 rounded-xl bg-white border border-rose-200 text-[#c8102e]"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h2 className="text-lg font-extrabold text-slate-900">Marketplace Alat &amp; Reagen DIRUI</h2>
-                  <p className="text-xs text-slate-600">{filteredTools.length} item produk tersedia</p>
-                </div>
+              <div>
+                <h2 className="text-lg font-extrabold text-slate-900">
+                  Katalog Alat &amp; Reagen DIRUI
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Foto instrumen &amp; reagen + inquiry langsung ke tim / Aziz Subarkah.
+                </p>
               </div>
               {isAdmin && (
                 <button
@@ -5565,23 +6300,23 @@ export default function App() {
                     });
                     setShowToolModal(true);
                   }}
-                  className="bg-[#c8102e] text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1"
+                  className="px-3.5 py-2 rounded-xl bg-[#c8102e] text-white text-xs font-extrabold inline-flex items-center gap-1"
                 >
-                  <Plus className="w-3.5 h-3.5" /><span>+ Tambah Produk</span>
+                  <Plus className="w-3.5 h-3.5" /> Tambah Alat
                 </button>
               )}
             </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+            <div className="flex flex-wrap gap-2">
               {['Semua', ...TOOL_TYPES].map((cat) => (
                 <button
                   key={cat}
                   type="button"
                   onClick={() => setCatalogCategoryFilter(cat)}
-                  className={`px-3 py-1.5 rounded-full font-bold shrink-0 ${
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold border ${
                     catalogCategoryFilter === cat
-                      ? 'bg-[#c8102e] text-white'
-                      : 'bg-white text-slate-700 border border-rose-200'
+                      ? 'bg-[#c8102e] text-white border-[#c8102e]'
+                      : 'bg-rose-50/70 text-slate-700 border-rose-200'
                   }`}
                 >
                   {cat}
@@ -5589,108 +6324,98 @@ export default function App() {
               ))}
             </div>
 
-            <div className={`grid gap-4 ${isDesktopMode ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'}`}>
+            <div
+              className={`grid gap-4 ${
+                isDesktopMode ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'
+              }`}
+            >
               {filteredTools.map((tool) => (
-                <div key={tool.id} className="bg-white/95 rounded-3xl p-4 shadow-sm border border-rose-200/80 space-y-3 flex flex-col justify-between">
+                <div
+                  key={tool.id}
+                  className="rounded-2xl border border-rose-200 bg-white p-4 space-y-3 flex flex-col justify-between shadow-sm"
+                >
                   <div className="space-y-2.5">
                     <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <span className="block text-[10px] font-bold text-slate-400 mb-1">Foto Alat</span>
+                      <div className="rounded-xl border border-rose-100 bg-rose-50/50 p-2 text-center">
                         <img
                           src={tool.toolPhotoUrl || DEFAULT_TOOL_IMG}
                           alt={tool.name}
-                          className="w-full h-28 object-cover rounded-xl border border-rose-100 bg-rose-50"
+                          className="h-24 w-full object-contain rounded-lg"
                         />
+                        <span className="text-[10px] font-bold text-slate-500">Foto Alat</span>
                       </div>
-                      <div>
-                        <span className="block text-[10px] font-bold text-slate-400 mb-1">Foto Reagen</span>
+                      <div className="rounded-xl border border-rose-100 bg-rose-50/50 p-2 text-center">
                         <img
                           src={tool.reagentPhotoUrl || DEFAULT_REAGENT_IMG}
                           alt={tool.reagentName || 'Reagen'}
-                          className="w-full h-28 object-cover rounded-xl border border-rose-100 bg-rose-50"
+                          className="h-24 w-full object-contain rounded-lg"
                         />
+                        <span className="text-[10px] font-bold text-slate-500">Foto Reagen</span>
                       </div>
                     </div>
 
                     <div className="flex items-center justify-between gap-2">
-                      <span className="px-2.5 py-0.5 rounded-md bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold uppercase">
-                        {tool.group} &bull; {tool.model || 'DIRUI'}
+                      <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold">
+                        {tool.group} &bull; {tool.model || '-'}
                       </span>
-                      {isAdmin && (
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingToolId(tool.id);
-                              setToolForm({
-                                group: tool.group || 'Hematology',
-                                model: tool.model || '',
-                                name: tool.name || '',
-                                subtitle: tool.subtitle || '',
-                                throughput: tool.throughput || '',
-                                reagentName: tool.reagentName || '',
-                                specsSummary: tool.specsSummary || '',
-                                priceNote: tool.priceNote || 'Hubungi Tim / Inquiry',
-                                toolPhotoUrl: tool.toolPhotoUrl || '',
-                                reagentPhotoUrl: tool.reagentPhotoUrl || '',
-                                docName: tool.docName || ''
-                              });
-                              setShowToolModal(true);
-                            }}
-                            className="px-2 py-1 rounded-lg bg-rose-50 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1"
-                          >
-                            <Edit3 className="w-3 h-3" /> Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setTools((prev) => prev.filter((item) => item.id !== tool.id));
-                              recordAdminActivity(`Hapus produk ${tool.name}`);
-                              deleteDoc(doc(db, 'portal_tools', tool.id)).catch(() => {});
-                            }}
-                            className="p-1 rounded-lg bg-rose-100 text-[#c8102e]"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      )}
+                      <span className="text-[11px] font-bold text-slate-500">
+                        {tool.throughput}
+                      </span>
                     </div>
 
                     <h3 className="text-sm font-extrabold text-slate-900">{tool.name}</h3>
-                    <p className="text-xs text-slate-500">{tool.subtitle}</p>
-                    <p className="text-xs font-bold text-slate-800">Kapasitas: {tool.throughput}</p>
+                    <p className="text-xs text-slate-600">{tool.subtitle}</p>
                     {tool.reagentName && (
-                      <p className="text-xs text-slate-700">Reagen: <strong>{tool.reagentName}</strong></p>
+                      <p className="text-xs text-slate-700">
+                        <strong>Reagen:</strong> {tool.reagentName}
+                      </p>
                     )}
                     {tool.specsSummary && (
-                      <p className="text-[11px] text-slate-600 bg-rose-50/60 p-2 rounded-xl border border-rose-100">
-                        {tool.specsSummary}
-                      </p>
+                      <p className="text-xs text-slate-500">{tool.specsSummary}</p>
                     )}
                   </div>
 
-                  <div className="pt-2 border-t border-rose-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="pt-3 border-t border-rose-100 flex flex-wrap items-center gap-2 text-xs">
                     <a
                       href={getWhatsAppUrl(tool)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold"
+                      className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-center"
                     >
-                      WhatsApp Tim
+                      WhatsApp Inquiry
                     </a>
                     <a
                       href={getMailtoUrl(tool)}
-                      className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-[#c8102e] font-bold"
+                      className="py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-[#c8102e] font-bold"
                     >
                       Email
                     </a>
-                    <button
-                      type="button"
-                      onClick={() => openMenuScreen('Spesification Alat')}
-                      className="font-bold text-[#c8102e] hover:underline"
-                    >
-                      Spesifikasi →
-                    </button>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingToolId(tool.id);
+                          setToolForm({
+                            group: tool.group || 'Hematology',
+                            model: tool.model || 'BF-6900',
+                            name: tool.name || '',
+                            subtitle: tool.subtitle || '',
+                            throughput: tool.throughput || '',
+                            reagentName: tool.reagentName || '',
+                            specsSummary: tool.specsSummary || '',
+                            priceNote: tool.priceNote || 'Hubungi Tim / Inquiry',
+                            toolPhotoUrl: tool.toolPhotoUrl || '',
+                            reagentPhotoUrl: tool.reagentPhotoUrl || '',
+                            docName: tool.docName || ''
+                          });
+                          setShowToolModal(true);
+                        }}
+                        className="p-2 rounded-xl bg-slate-100 text-slate-700"
+                        title="Edit Alat"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -5699,259 +6424,89 @@ export default function App() {
         )}
 
         {activeNav === 'admin' && (
-          <section className="w-full bg-white/95 rounded-3xl p-5 lg:p-6 shadow-sm border border-rose-200 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-rose-100">
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setActiveNav('home')}
-                  className="p-2 rounded-xl bg-rose-50 text-[#c8102e]"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h2 className="text-base font-extrabold text-slate-900">Kelola Konten &amp; Sistem</h2>
-                  <p className="text-xs text-slate-500">
-                    {isAdmin
-                      ? 'Akses Penuh Admin — Aziz Subarkah (Service Manager Dirui)'
-                      : 'Mode Viewer — Login sebagai Aziz Subarkah (Service Manager Dirui) untuk mengelola konten.'}
-                  </p>
-                </div>
+          <section className="w-full bg-white/95 rounded-3xl p-5 lg:p-6 shadow-sm border border-rose-200 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-extrabold text-slate-900">
+                  Panel Kelola &amp; Data DIRUI Assistant
+                </h2>
+                <p className="text-xs text-slate-500">
+                  {isAdmin
+                    ? 'Akses penuh Admin (Aziz Subarkah): Kelola data pengguna, riwayat aktivitas, backup & pemulihan.'
+                    : 'Mode Viewer: Lihat ringkasan aktivitas & backup data.'}
+                </p>
               </div>
-
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={handleExportBackup}
-                  className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-[#c8102e] text-xs font-extrabold inline-flex items-center gap-1.5"
-                >
-                  <Download className="w-3.5 h-3.5" /> Backup JSON
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={handleExportBackup}
+                className="px-3.5 py-2 rounded-xl bg-rose-50 border border-rose-200 text-[#c8102e] text-xs font-extrabold inline-flex items-center gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5" /> Export Backup JSON
+              </button>
             </div>
 
-            {!isAdmin && (
-              <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="text-slate-700 font-semibold">
-                  Anda sedang dalam mode Viewer. Masuk dengan akun admin untuk mengelola pengguna, katalog, dan konten.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => { setAuthMode('login'); setShowAuthModal(true); }}
-                  className="px-3.5 py-1.5 rounded-xl bg-[#c8102e] text-white font-extrabold"
-                >
-                  Login Admin
-                </button>
-              </div>
-            )}
-
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => setAdminSubTab('users_cms')}
-                className={`px-3.5 py-2 rounded-xl font-bold shrink-0 ${
-                  adminSubTab === 'users_cms' ? 'bg-[#c8102e] text-white' : 'bg-rose-50 text-slate-700'
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold ${
+                  adminSubTab === 'users_cms'
+                    ? 'bg-[#c8102e] text-white'
+                    : 'bg-rose-50 text-slate-700'
                 }`}
               >
-                Pengguna ({usersList.length}) &amp; Logo
+                Pengguna ({usersList.length})
               </button>
               <button
                 type="button"
-                onClick={() => setAdminSubTab('videos')}
-                className={`px-3.5 py-2 rounded-xl font-bold shrink-0 ${
-                  adminSubTab === 'videos' ? 'bg-[#c8102e] text-white' : 'bg-rose-50 text-slate-700'
+                onClick={() => setAdminSubTab('activity_logs')}
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold ${
+                  adminSubTab === 'activity_logs'
+                    ? 'bg-[#c8102e] text-white'
+                    : 'bg-rose-50 text-slate-700'
                 }`}
               >
-                Video Panduan ({videoGuides.length})
+                Riwayat Aktivitas ({activityLogs.length})
               </button>
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => setAdminSubTab('activity')}
-                  className={`px-3.5 py-2 rounded-xl font-bold shrink-0 ${
-                    adminSubTab === 'activity' ? 'bg-[#c8102e] text-white' : 'bg-rose-50 text-slate-700'
-                  }`}
-                >
-                  Riwayat Aktivitas ({activityLogs.length})
-                </button>
-              )}
             </div>
 
-            {adminSubTab === 'users_cms' && (
-              <div className="space-y-4 text-xs">
-                {isAdmin && (
-                  <div className="p-4 rounded-2xl bg-rose-50/50 border border-rose-200 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <p className="font-extrabold text-slate-900">Logo Brand Header</p>
-                      <p className="text-[11px] text-slate-500">Ganti logo utama di bagian atas aplikasi.</p>
-                    </div>
-                    <label className="px-3.5 py-2 rounded-xl bg-white border border-rose-200 font-bold text-[#c8102e] cursor-pointer inline-flex items-center gap-1.5">
-                      <ImageIcon className="w-4 h-4" />
-                      <span>Ganti Logo</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0];
-                          if (!f) return;
-                          const dataUrl = await compressPhoto(f, 360, 0.85);
-                          setLogoSrc(dataUrl);
-                          recordAdminActivity('Mengubah logo brand header');
-                          try { localStorage.setItem(LOGO_KEY, dataUrl); } catch {}
-                        }}
-                        className="hidden"
-                      />
-                    </label>
+            {adminSubTab === 'users_cms' ? (
+              <div
+                className={`grid gap-3 text-xs ${
+                  isDesktopMode ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'
+                }`}
+              >
+                {usersList.map((u) => (
+                  <div
+                    key={u.id}
+                    className="p-4 rounded-2xl border border-rose-200 bg-white space-y-1"
+                  >
+                    <p className="font-extrabold text-slate-900">{u.fullName}</p>
+                    <p className="text-[#9e0b24] font-bold">{u.role}</p>
+                    <p className="text-slate-600">{u.company}</p>
+                    <p className="text-slate-500">{u.city}</p>
+                    {isAdmin && u.email && (
+                      <p className="text-[11px] text-slate-400">{u.email}</p>
+                    )}
                   </div>
-                )}
-
-                {isAdmin ? (
-                  <div className={`grid gap-3 ${isDesktopMode ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'}`}>
-                    {usersList.map((u) => {
-                      const uAvatar = getPhotoSrc(u.photoUrl, u.photoUpdatedAt);
-                      return (
-                        <div key={u.id} className="p-3.5 rounded-2xl border border-rose-100 bg-rose-50/30 flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-10 h-10 rounded-xl bg-rose-100 text-[#c8102e] font-extrabold flex items-center justify-center overflow-hidden shrink-0">
-                              {uAvatar ? (
-                                <img src={uAvatar} alt={u.fullName} className="w-full h-full object-cover" />
-                              ) : (
-                                (u.fullName || 'U').slice(0, 2).toUpperCase()
-                              )}
-                            </div>
-                            <div className="min-w-0">
-                              <p className="font-extrabold text-slate-900 truncate">{u.fullName}</p>
-                              <p className="text-[11px] text-slate-500 truncate">{u.role} &bull; {u.city}</p>
-                              {u.email && <p className="text-[11px] text-slate-400 truncate">{u.email}</p>}
-                            </div>
-                          </div>
-                          {u.email !== 'aziz@dirui.com.cn' && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setUsersList((prev) => prev.filter((item) => item.id !== u.id));
-                                recordAdminActivity(`Menghapus user ${u.fullName}`);
-                              }}
-                              className="p-1.5 rounded-lg bg-rose-100 text-[#c8102e] shrink-0"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="p-4 rounded-2xl border border-rose-200 bg-rose-50/30 space-y-2">
-                    <p className="font-extrabold text-slate-900">Profil Aktif Anda</p>
-                    <p className="text-slate-700 font-bold">{userProfile.fullName}</p>
-                    <p className="text-[11px] text-slate-500">Viewer &bull; {userProfile.city}</p>
-                  </div>
-                )}
+                ))}
               </div>
-            )}
-
-            {adminSubTab === 'videos' && (
-              <div className="space-y-4 text-xs">
-                {isAdmin && (
-                  <form onSubmit={handleAddVideoGuide} className="p-4 rounded-2xl border border-rose-200 bg-rose-50/40 space-y-2.5">
-                    <p className="font-extrabold text-slate-900">+ Tambah Video Panduan ({selectedToolType} • {selectedModel})</p>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                      <select
-                        value={videoForm.type}
-                        onChange={(e) => setVideoForm({ ...videoForm, type: e.target.value })}
-                        className="px-3 py-2 rounded-xl border bg-white font-bold"
-                      >
-                        <option value="installation">Instalasi</option>
-                        <option value="troubleshooting">Troubleshooting</option>
-                      </select>
-                      <input
-                        type="text"
-                        required
-                        placeholder="Judul Video Panduan"
-                        value={videoForm.title}
-                        onChange={(e) => setVideoForm({ ...videoForm, title: e.target.value })}
-                        className="px-3 py-2 rounded-xl border bg-white"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Durasi (misal: 06:30)"
-                        value={videoForm.duration}
-                        onChange={(e) => setVideoForm({ ...videoForm, duration: e.target.value })}
-                        className="px-3 py-2 rounded-xl border bg-white"
-                      />
-                    </div>
-                    <input
-                      type="text"
-                      placeholder="Ringkasan langkah penting..."
-                      value={videoForm.summary}
-                      onChange={(e) => setVideoForm({ ...videoForm, summary: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border bg-white"
-                    />
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <label className="px-3.5 py-2 rounded-xl border border-rose-200 bg-white font-bold text-[#c8102e] inline-flex items-center gap-1.5 cursor-pointer">
-                        <Upload className="w-4 h-4" />
-                        <span>{videoForm.fileName ? `File: ${videoForm.fileName}` : 'Pilih File Video (MP4)'}</span>
-                        <input
-                          type="file"
-                          accept="video/*"
-                          onChange={async (e) => {
-                            const f = e.target.files?.[0];
-                            if (!f) return;
-                            const url = await readFileAsDataUrl(f);
-                            setVideoForm((prev) => ({
-                              ...prev,
-                              fileName: f.name,
-                              videoUrl: url,
-                              title: prev.title || f.name.replace(/\.[^/.]+$/, '')
-                            }));
-                            e.target.value = '';
-                          }}
-                          className="hidden"
-                        />
-                      </label>
-                      <button type="submit" className="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-bold">
-                        Simpan Video
-                      </button>
-                    </div>
-                  </form>
-                )}
-
-                <div className={`grid gap-3 ${isDesktopMode ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'}`}>
-                  {videoGuides.map((vid) => (
-                    <div key={vid.id} className="p-4 rounded-2xl border border-rose-200 bg-white space-y-2 flex flex-col justify-between">
-                      <div className="space-y-1">
-                        <span className="px-2 py-0.5 rounded bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold">
-                          {vid.type === 'installation' ? 'Instalasi' : 'Troubleshooting'} &bull; {vid.instrument} &bull; {vid.duration}
-                        </span>
-                        <h4 className="font-extrabold text-sm text-slate-900">{vid.title}</h4>
-                        <p className="text-slate-600">{vid.summary}</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setActiveVideoModal(vid)}
-                        className="w-full py-2 px-3 rounded-xl bg-[#c8102e] text-white font-bold inline-flex items-center justify-center gap-1.5"
-                      >
-                        <Play className="w-3.5 h-3.5" /> Putar Panduan
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {adminSubTab === 'activity' && isAdmin && (
+            ) : (
               <div className="space-y-2 text-xs">
                 {activityLogs.length === 0 ? (
-                  <p className="p-4 rounded-2xl bg-rose-50/40 text-slate-500">Belum ada aktivitas tercatat.</p>
+                  <p className="p-4 rounded-2xl bg-rose-50/50 border border-rose-100 text-slate-500">
+                    Belum ada aktivitas tercatat.
+                  </p>
                 ) : (
                   activityLogs.map((act) => (
-                    <div key={act.id} className="p-3 rounded-xl border border-rose-100 bg-white flex items-center justify-between gap-2">
-                      <div>
-                        <p className="font-bold text-slate-900">{act.detail}</p>
-                        <p className="text-[10px] text-slate-500">{act.actor} ({act.role})</p>
-                      </div>
-                      <span className="text-[10px] text-slate-400 shrink-0">{act.at}</span>
+                    <div
+                      key={act.id}
+                      className="p-3 rounded-2xl border border-rose-100 bg-white flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <span className="font-semibold text-slate-800">{act.detail}</span>
+                      <span className="text-[11px] text-slate-500">
+                        {act.actor} ({act.role}) &bull; {act.at}
+                      </span>
                     </div>
                   ))
                 )}
@@ -5961,119 +6516,109 @@ export default function App() {
         )}
 
         {activeNav === 'profile' && (
-          <section className="w-full bg-white/95 rounded-3xl p-5 lg:p-6 shadow-sm border border-rose-200 space-y-4">
-            <div className="flex items-center gap-2.5 pb-3 border-b border-rose-100">
-              <button
-                type="button"
-                onClick={() => setActiveNav('home')}
-                className="p-2 rounded-xl bg-rose-50 text-[#c8102e]"
-              >
-                <ArrowLeft className="w-4 h-4" />
-              </button>
-              <div>
-                <h2 className="text-base font-extrabold text-slate-900">Profil Pengguna</h2>
-                <p className="text-xs text-slate-500">Perbarui nama, jabatan, instansi, wilayah, dan foto profil</p>
+          <section className="w-full bg-white/95 rounded-3xl p-5 lg:p-6 shadow-sm border border-rose-200 space-y-5">
+            <div className="flex items-center gap-4">
+              <div className="w-16 h-16 rounded-2xl bg-rose-100 text-[#c8102e] font-extrabold text-lg flex items-center justify-center overflow-hidden border-2 border-rose-200 shrink-0">
+                {draftAvatar ? (
+                  <img
+                    src={draftAvatar}
+                    alt="Avatar Profil"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  initials
+                )}
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-lg font-extrabold text-slate-900">{profileDraft.fullName}</h2>
+                <p className="text-xs font-bold text-[#9e0b24]">
+                  {isAdmin ? profileDraft.role : 'Viewer'} &bull; {profileDraft.company}
+                </p>
+                <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-[#c8102e] text-xs font-bold cursor-pointer">
+                  <ImageIcon className="w-3.5 h-3.5" /> Ganti Foto Profil
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoUpload}
+                    className="hidden"
+                  />
+                </label>
               </div>
             </div>
 
             {profileSavedMsg && (
-              <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+              <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold">
                 {profileSavedMsg}
               </div>
             )}
 
             <form onSubmit={handleSaveProfile} className="space-y-3 text-xs">
-              <div className="flex items-center gap-4 p-3.5 rounded-2xl bg-rose-50/60 border border-rose-100">
-                <div className="w-16 h-16 rounded-2xl bg-[#c8102e] text-white font-extrabold text-lg flex items-center justify-center overflow-hidden shrink-0">
-                  {draftAvatar ? (
-                    <img src={draftAvatar} alt="Preview Profil" className="w-full h-full object-cover" />
-                  ) : (
-                    initials
-                  )}
-                </div>
-                <div className="space-y-1.5">
-                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-rose-200 text-[#c8102e] font-bold cursor-pointer">
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>Ganti Foto Profil</span>
-                    <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
-                  </label>
-                  <p className="text-[11px] text-slate-500">JPG / PNG / WebP • Otomatis dikompresi.</p>
-                </div>
-              </div>
-
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Nama Lengkap</label>
+                  <label className="block font-extrabold text-slate-700 mb-1">Nama Lengkap</label>
                   <input
                     type="text"
                     value={profileDraft.fullName}
-                    onChange={(e) => setProfileDraft({ ...profileDraft, fullName: e.target.value })}
-                    className="w-full px-3.5 py-2 rounded-xl border bg-white"
+                    onChange={(e) =>
+                      setProfileDraft({ ...profileDraft, fullName: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Role / Jabatan</label>
-                  {isAdmin ? (
-                    <input
-                      type="text"
-                      value={profileDraft.role}
-                      onChange={(e) => setProfileDraft({ ...profileDraft, role: e.target.value })}
-                      className="w-full px-3.5 py-2 rounded-xl border bg-white"
-                    />
-                  ) : (
-                    <select
-                      value={
-                        ['Teknisi', 'ATLM', 'Distributor Partner', 'User Other'].includes(profileDraft.role)
-                          ? profileDraft.role
-                          : 'Teknisi'
-                      }
-                      onChange={(e) => setProfileDraft({ ...profileDraft, role: e.target.value })}
-                      className="w-full px-3.5 py-2 rounded-xl border bg-white font-semibold"
-                    >
-                      <option value="Teknisi">Teknisi</option>
-                      <option value="ATLM">ATLM</option>
-                      <option value="Distributor Partner">Distributor Partner</option>
-                      <option value="User Other">User Other</option>
-                    </select>
-                  )}
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Perusahaan / Instansi</label>
+                  <label className="block font-extrabold text-slate-700 mb-1">
+                    Instansi / Perusahaan
+                  </label>
                   <input
                     type="text"
                     value={profileDraft.company}
-                    onChange={(e) => setProfileDraft({ ...profileDraft, company: e.target.value })}
-                    className="w-full px-3.5 py-2 rounded-xl border bg-white"
+                    onChange={(e) =>
+                      setProfileDraft({ ...profileDraft, company: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Wilayah / Kota (Seluruh Indonesia)</label>
+                  <label className="block font-extrabold text-slate-700 mb-1">
+                    Wilayah / Kota
+                  </label>
                   <select
-                    value={profileDraft.city || INDONESIA_REGIONS[10]}
+                    value={profileDraft.city}
                     onChange={(e) => setProfileDraft({ ...profileDraft, city: e.target.value })}
-                    className="w-full px-3.5 py-2 rounded-xl border bg-white font-semibold"
+                    className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white font-semibold"
                   >
                     {INDONESIA_REGIONS.map((reg) => (
-                      <option key={reg} value={reg}>{reg}</option>
+                      <option key={reg} value={reg}>
+                        {reg}
+                      </option>
                     ))}
                   </select>
+                </div>
+                <div>
+                  <label className="block font-extrabold text-slate-700 mb-1">No. HP / WA</label>
+                  <input
+                    type="text"
+                    value={profileDraft.phone}
+                    onChange={(e) => setProfileDraft({ ...profileDraft, phone: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                  />
                 </div>
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Bio / Catatan</label>
+                <label className="block font-extrabold text-slate-700 mb-1">Bio / Catatan</label>
                 <textarea
                   rows={2}
                   value={profileDraft.bio}
                   onChange={(e) => setProfileDraft({ ...profileDraft, bio: e.target.value })}
-                  className="w-full px-3.5 py-2 rounded-xl border bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={savingProfile}
-                className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-extrabold disabled:opacity-60"
+                className="px-5 py-2.5 rounded-xl bg-[#c8102e] text-white font-extrabold"
               >
                 {savingProfile ? 'Menyimpan...' : 'Simpan Perubahan Profil'}
               </button>
@@ -6082,243 +6627,167 @@ export default function App() {
         )}
       </main>
 
-      <div className="fixed bottom-20 right-4 lg:right-8 z-40">
+      <div className="fixed bottom-20 right-5 z-40">
         <button
           type="button"
           onClick={() => {
             setChatOpen((v) => !v);
             setChatNotifCount(0);
           }}
-          className="relative px-4 py-3 rounded-full bg-[#c8102e] hover:bg-[#a80c25] text-white shadow-lg flex items-center gap-2 text-xs font-extrabold"
+          className="relative w-14 h-14 rounded-full bg-gradient-to-br from-[#c8102e] to-[#9e0b24] text-white shadow-xl flex items-center justify-center border-2 border-white"
+          title="Tanya AI & Tim DIRUI"
         >
-          <MessageSquare className="w-4 h-4" />
-          <span>Tanya Jawab &amp; Chat</span>
+          <MessageSquare className="w-6 h-6" />
           {chatNotifCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full bg-amber-300 text-slate-950 text-[10px] font-black">
-              +{chatNotifCount}
+            <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold flex items-center justify-center">
+              {chatNotifCount}
             </span>
           )}
         </button>
       </div>
 
       {chatOpen && (
-        <div
-          className={`fixed bottom-36 right-4 lg:right-8 z-50 bg-white rounded-3xl shadow-2xl border border-rose-200 flex flex-col overflow-hidden ${
-            isDesktopMode ? 'w-[460px] max-w-[92vw] h-[540px]' : 'w-[360px] max-w-[92vw] h-[480px]'
-          }`}
-        >
-          <div className="bg-[#c8102e] text-white px-4 py-3 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <MessageSquare className="w-4 h-4 shrink-0" />
-              <span className="text-xs font-extrabold truncate">Tanya Jawab &amp; Chat</span>
+        <div className="fixed bottom-36 right-5 z-40 w-[92vw] max-w-md bg-white rounded-3xl shadow-2xl border border-rose-200 overflow-hidden flex flex-col max-h-[70vh]">
+          <div className="px-4 py-3 bg-gradient-to-r from-[#9e0b24] to-[#c8102e] text-white flex items-center justify-between">
+            <div>
+              <p className="text-sm font-extrabold">Tanya AI &amp; Tim DIRUI</p>
+              <p className="text-[11px] text-rose-100">
+                Asisten Teknis IVD • Aziz Subarkah (Service Manager Dirui)
+              </p>
             </div>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={async () => {
-                  if (typeof window !== 'undefined' && 'Notification' in window) {
-                    if (Notification.permission === 'default') {
-                      await Notification.requestPermission();
-                    }
-                  }
-                  setForumSyncTick((tTick) => tTick + 1);
-                  setChatNotifCount(0);
-                }}
+                onClick={() => setForumSyncTick((t) => t + 1)}
                 className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25"
-                title="Refresh Chat & Aktifkan Notifikasi"
+                title="Sinkronkan Chat"
               >
-                <Bell className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowAskModal(true)}
-                className="px-2.5 py-1 rounded-lg bg-white text-[#c8102e] text-[11px] font-extrabold"
-              >
-                + Tanya
+                <RefreshCw className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
                 onClick={() => setChatOpen(false)}
-                className="p-1 rounded-lg hover:bg-white/15"
+                className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          <div className="px-3 py-2 bg-rose-50/70 border-b border-rose-100 flex items-center gap-1.5 overflow-x-auto text-[11px]">
-            {['Semua', ...TOOL_TYPES].map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setForumFilter(cat)}
-                className={`px-2.5 py-1 rounded-full font-bold shrink-0 ${
-                  forumFilter === cat ? 'bg-[#c8102e] text-white' : 'bg-white text-slate-700 border border-rose-200'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
+          <div className="px-3 py-2 bg-rose-50/70 border-b border-rose-100 flex items-center justify-between gap-2 text-xs">
+            <select
+              value={forumFilter}
+              onChange={(e) => setForumFilter(e.target.value)}
+              className="px-2.5 py-1 rounded-xl border border-rose-200 bg-white font-bold text-slate-800"
+            >
+              <option value="Semua">Semua Kategori</option>
+              {TOOL_TYPES.map((tp) => (
+                <option key={tp} value={tp}>
+                  {tp}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setShowAskModal(true)}
+              className="px-3 py-1.5 rounded-xl bg-[#c8102e] text-white font-bold inline-flex items-center gap-1"
+            >
+              <Plus className="w-3.5 h-3.5" /> Buat Pertanyaan
+            </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3 space-y-3 text-xs">
+          <div className="p-3.5 space-y-3 overflow-y-auto flex-1 text-xs">
             {filteredForum.length === 0 ? (
-              <div className="text-center py-10 space-y-2">
-                <p className="text-slate-500">Belum ada diskusi atau pertanyaan.</p>
-                <button
-                  type="button"
-                  onClick={() => setShowAskModal(true)}
-                  className="px-3.5 py-2 rounded-xl bg-[#c8102e] text-white font-bold"
-                >
-                  Buat Pertanyaan Pertama
-                </button>
+              <div className="p-4 rounded-2xl bg-rose-50/50 border border-rose-100 text-center space-y-2">
+                <p className="font-bold text-slate-700">Belum ada diskusi pada sesi ini.</p>
+                <p className="text-slate-500">
+                  Klik <strong>Buat Pertanyaan</strong> untuk bertanya langsung ke Gemini AI &amp;
+                  Tim DIRUI.
+                </p>
               </div>
             ) : (
-              filteredForum.map((fp) => (
-                <div key={fp.id} className="p-3 rounded-2xl border border-rose-100 bg-rose-50/30 space-y-2">
+              filteredForum.map((post) => (
+                <div
+                  key={post.id}
+                  className="p-3.5 rounded-2xl border border-rose-200 bg-rose-50/30 space-y-2"
+                >
                   <div className="flex items-center justify-between gap-2">
                     <span className="px-2 py-0.5 rounded bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold">
-                      {fp.category} &bull; {fp.instrument}
+                      {post.category} &bull; {post.instrument}
                     </span>
-                    <div className="flex items-center gap-1.5">
-                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                        {fp.syncStatus || 'Aktif'}
-                      </span>
-                      <span className="text-[10px] text-slate-400">{fp.createdLabel || ''}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] text-slate-400">{post.createdLabel}</span>
                       {isAdmin && (
                         <button
                           type="button"
-                          onClick={() => handleDeleteForumPost(fp.id)}
-                          className="p-1 rounded bg-rose-100 text-[#c8102e]"
-                          title="Hapus diskusi"
+                          onClick={() => handleDeleteForumPost(post.id)}
+                          className="text-[#c8102e] hover:underline text-[10px] font-bold"
                         >
-                          <Trash2 className="w-3 h-3" />
+                          Hapus
                         </button>
                       )}
                     </div>
                   </div>
-                  <p className="font-extrabold text-slate-900">{fp.title}</p>
-                  {fp.body && <p className="text-slate-700 whitespace-pre-line">{fp.body}</p>}
-                  <p className="text-[10px] text-slate-500">
-                    {fp.authorLine} &bull; {fp.location}
-                  </p>
+                  <p className="font-extrabold text-slate-900">{post.title}</p>
+                  {post.body && <p className="text-slate-700 whitespace-pre-line">{post.body}</p>}
+                  <p className="text-[11px] text-slate-500">{post.authorLine}</p>
 
-                  {(fp.attachments || []).length > 0 && (
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      {fp.attachments.map((att) => (
-                        <div key={att.id || att.name} className="bg-white border border-rose-200 rounded-xl p-1.5">
-                          {att.kind === 'image' && att.dataUrl ? (
-                            <img
-                              src={att.dataUrl}
-                              alt={att.name}
-                              onClick={() => openStoredFile(att.name, att.dataUrl)}
-                              className="w-24 h-16 object-cover rounded-lg cursor-pointer"
-                            />
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => openStoredFile(att.name, att.dataUrl)}
-                              className="text-[10px] font-bold text-[#c8102e] underline px-1"
-                            >
-                              {att.name} ({att.sizeKb || 0} KB)
-                            </button>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="p-2.5 rounded-xl bg-white border border-rose-200/80 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-extrabold text-[#c8102e] inline-flex items-center gap-1">
-                        <Sparkles className="w-3 h-3" /> Jawaban AI
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleTriggerAiReply(fp)}
-                        disabled={aiThinkingId === fp.id}
-                        className="inline-flex items-center gap-1 text-[10px] font-bold text-[#c8102e] hover:underline disabled:opacity-50"
-                      >
-                        <RefreshCw className={`w-3 h-3 ${aiThinkingId === fp.id ? 'animate-spin' : ''}`} />
-                        {aiThinkingId === fp.id ? 'Menjawab...' : 'Jawab AI'}
-                      </button>
-                    </div>
-                    <p className="text-slate-700 leading-relaxed whitespace-pre-line">
-                      {fp.aiReply || 'Klik "Jawab AI" untuk mendapatkan panduan teknis otomatis.'}
-                    </p>
-                  </div>
-
-                  {(fp.replies || []).length > 0 && (
-                    <div className="space-y-1.5 pl-2 border-l-2 border-rose-200">
-                      {fp.replies.map((rep) => (
-                        <div key={rep.id} className="bg-white rounded-xl p-2 border border-rose-100 space-y-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[10px] font-extrabold text-slate-800">
-                              {rep.authorName} ({rep.authorRole})
-                            </span>
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-[10px] text-slate-400">{rep.createdAt}</span>
-                              {isAdmin && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteReply(fp.id, rep.id)}
-                                  className="text-[10px] font-bold text-[#c8102e] hover:underline"
-                                >
-                                  Hapus
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                          <p className="text-slate-700 whitespace-pre-line">{rep.text}</p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {(replyAttachments[fp.id] || []).length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {(replyAttachments[fp.id] || []).map((att) => (
-                        <span
-                          key={att.id}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-100 text-[#9e0b24] text-[10px] font-bold"
-                        >
-                          {att.name}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setReplyAttachments((prev) => ({
-                                ...prev,
-                                [fp.id]: (prev[fp.id] || []).filter((x) => x.id !== att.id)
-                              }))
-                            }
-                          >
-                            ×
-                          </button>
+                  {post.aiReply && (
+                    <div className="p-2.5 rounded-xl bg-white border border-rose-200 text-slate-800 space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[#9e0b24]">
+                          <Sparkles className="w-3 h-3" /> Gemini AI Assistant
                         </span>
-                      ))}
+                        <button
+                          type="button"
+                          onClick={() => handleTriggerAiReply(post)}
+                          disabled={aiThinkingId === post.id}
+                          className="text-[10px] font-bold text-[#c8102e] hover:underline"
+                        >
+                          {aiThinkingId === post.id ? 'Memproses...' : 'Analisis Ulang'}
+                        </button>
+                      </div>
+                      <p className="whitespace-pre-line leading-relaxed">{post.aiReply}</p>
                     </div>
                   )}
+
+                  {(post.replies || []).map((rep) => (
+                    <div
+                      key={rep.id}
+                      className="p-2 rounded-xl bg-rose-100/60 text-slate-800 flex items-start justify-between gap-2"
+                    >
+                      <div>
+                        <span className="font-extrabold text-[11px]">{rep.authorName}</span>{' '}
+                        <span className="text-[10px] text-slate-500">({rep.createdAt})</span>
+                        <p className="mt-0.5">{rep.text}</p>
+                      </div>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteReply(post.id, rep.id)}
+                          className="text-[10px] font-bold text-[#c8102e] shrink-0"
+                        >
+                          Hapus
+                        </button>
+                      )}
+                    </div>
+                  ))}
 
                   <div className="flex items-center gap-1.5 pt-1">
                     <label
-                      className="p-1.5 rounded-xl bg-white border border-rose-200 text-[#c8102e] cursor-pointer shrink-0"
-                      title="Lampirkan foto/dokumen"
+                      className="p-2 rounded-xl bg-white border border-rose-200 text-[#c8102e] cursor-pointer"
+                      title="Lampirkan file/foto"
                     >
                       <Paperclip className="w-3.5 h-3.5" />
                       <input
                         type="file"
                         multiple
-                        accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"
                         onChange={async (e) => {
                           const files = Array.from(e.target.files || []);
-                          if (!files.length) return;
-                          const parsed = [];
-                          for (const f of files) {
-                            parsed.push(await readFileAsAttachment(f));
-                          }
+                          const loaded = await Promise.all(files.map(readFileAsAttachment));
                           setReplyAttachments((prev) => ({
                             ...prev,
-                            [fp.id]: [...(prev[fp.id] || []), ...parsed]
+                            [post.id]: [...(prev[post.id] || []), ...loaded]
                           }));
                           e.target.value = '';
                         }}
@@ -6327,21 +6796,23 @@ export default function App() {
                     </label>
                     <input
                       type="text"
-                      value={replyDrafts[fp.id] || ''}
-                      onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [fp.id]: e.target.value }))}
+                      value={replyDrafts[post.id] || ''}
+                      onChange={(e) =>
+                        setReplyDrafts((prev) => ({ ...prev, [post.id]: e.target.value }))
+                      }
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') {
                           e.preventDefault();
-                          handleSendReply(fp.id);
+                          handleSendReply(post.id);
                         }
                       }}
-                      placeholder="Balas diskusi atau ketik pesan..."
-                      className="flex-1 px-2.5 py-1.5 rounded-xl border bg-white text-xs"
+                      placeholder="Tulis balasan..."
+                      className="flex-1 px-3 py-1.5 rounded-xl border border-rose-200 bg-white"
                     />
                     <button
                       type="button"
-                      onClick={() => handleSendReply(fp.id)}
-                      className="p-1.5 rounded-xl bg-[#c8102e] text-white"
+                      onClick={() => handleSendReply(post.id)}
+                      className="p-2 rounded-xl bg-[#c8102e] text-white"
                     >
                       <Send className="w-3.5 h-3.5" />
                     </button>
@@ -6353,8 +6824,500 @@ export default function App() {
         </div>
       )}
 
-      <nav className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-rose-200">
-        <div className={`w-full mx-auto px-2 py-1.5 grid grid-cols-4 gap-1 ${isDesktopMode ? 'max-w-3xl' : 'max-w-md'}`}>
+      {showAskModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleCreateQuestion}
+            className="w-full max-w-md bg-white rounded-3xl p-5 shadow-xl border border-rose-200 space-y-3 text-xs"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-slate-900">
+                Buat Pertanyaan Teknis / Klinis
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowAskModal(false)}
+                className="p-1 rounded-lg bg-rose-50 text-[#c8102e]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={askCategory}
+                onChange={(e) => setAskCategory(e.target.value)}
+                className="px-3 py-2 rounded-xl border bg-white font-bold"
+              >
+                {TOOL_TYPES.map((tp) => (
+                  <option key={tp} value={tp}>
+                    {tp}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                value={askInstrument}
+                onChange={(e) => setAskInstrument(e.target.value)}
+                placeholder="Model Alat (misal: BF-6900)"
+                className="px-3 py-2 rounded-xl border"
+              />
+            </div>
+
+            <input
+              type="text"
+              required
+              value={askTitle}
+              onChange={(e) => setAskTitle(e.target.value)}
+              placeholder="Ringkasan pertanyaan atau kode error..."
+              className="w-full px-3 py-2 rounded-xl border font-bold"
+            />
+
+            <textarea
+              rows={3}
+              value={askBody}
+              onChange={(e) => setAskBody(e.target.value)}
+              placeholder="Detail gejala, hasil QC/kalibrasi, atau langkah yang sudah dicoba..."
+              className="w-full px-3 py-2 rounded-xl border"
+            />
+
+            <div className="flex items-center justify-between gap-2">
+              <label className="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-[#c8102e] font-bold inline-flex items-center gap-1 cursor-pointer">
+                <Paperclip className="w-3.5 h-3.5" />
+                <span>Lampiran ({askAttachments.length})</span>
+                <input
+                  type="file"
+                  multiple
+                  onChange={async (e) => {
+                    const files = Array.from(e.target.files || []);
+                    const loaded = await Promise.all(files.map(readFileAsAttachment));
+                    setAskAttachments((prev) => [...prev, ...loaded]);
+                    e.target.value = '';
+                  }}
+                  className="hidden"
+                />
+              </label>
+              <button
+                type="submit"
+                disabled={creatingQuestion}
+                className="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-extrabold"
+              >
+                {creatingQuestion ? 'Mengirim...' : 'Kirim Pertanyaan'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {showToolModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!requireAdmin()) return;
+              if (!toolForm.name.trim()) return;
+              const id = editingToolId || `mp-${Date.now()}`;
+              const item = { id, ...toolForm, name: toolForm.name.trim() };
+              setTools((prev) =>
+                editingToolId
+                  ? prev.map((x) => (x.id === editingToolId ? item : x))
+                  : [item, ...prev]
+              );
+              recordAdminActivity(
+                `${editingToolId ? 'Edit' : 'Tambah'} katalog: ${item.name}`
+              );
+              setShowToolModal(false);
+              setDoc(doc(db, 'portal_tools', id), item, { merge: true }).catch(() => {});
+            }}
+            className="w-full max-w-lg bg-white rounded-3xl p-5 shadow-xl border border-rose-200 space-y-3 text-xs max-h-[88vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-slate-900">
+                {editingToolId ? 'Edit Alat / Reagen' : 'Tambah Alat / Reagen Baru'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowToolModal(false)}
+                className="p-1 rounded-lg bg-rose-50 text-[#c8102e]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <select
+                value={toolForm.group}
+                onChange={(e) => setToolForm({ ...toolForm, group: e.target.value })}
+                className="px-3 py-2 rounded-xl border bg-white font-bold"
+              >
+                {TOOL_TYPES.map((tp) => (
+                  <option key={tp} value={tp}>
+                    {tp}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                placeholder="Model (misal: BF-6900)"
+                value={toolForm.model}
+                onChange={(e) => setToolForm({ ...toolForm, model: e.target.value })}
+                className="px-3 py-2 rounded-xl border"
+              />
+            </div>
+
+            <input
+              type="text"
+              required
+              placeholder="Nama Produk / Analyzer"
+              value={toolForm.name}
+              onChange={(e) => setToolForm({ ...toolForm, name: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border font-bold"
+            />
+            <input
+              type="text"
+              placeholder="Subjudul / Fungsi Utama"
+              value={toolForm.subtitle}
+              onChange={(e) => setToolForm({ ...toolForm, subtitle: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border"
+            />
+            <input
+              type="text"
+              placeholder="Throughput / Kapasitas"
+              value={toolForm.throughput}
+              onChange={(e) => setToolForm({ ...toolForm, throughput: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border"
+            />
+            <input
+              type="text"
+              placeholder="Nama Reagen / Consumable"
+              value={toolForm.reagentName}
+              onChange={(e) => setToolForm({ ...toolForm, reagentName: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border"
+            />
+            <textarea
+              rows={2}
+              placeholder="Ringkasan Spesifikasi"
+              value={toolForm.specsSummary}
+              onChange={(e) => setToolForm({ ...toolForm, specsSummary: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border"
+            />
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowToolModal(false)}
+                className="px-4 py-2 rounded-xl bg-slate-100 font-bold"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-extrabold"
+              >
+                Simpan
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {reviewingAttempt && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleFinalizeEssayReview}
+            className="w-full max-w-lg bg-white rounded-3xl p-5 shadow-xl border border-rose-200 space-y-3.5 text-xs max-h-[88vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between border-b border-rose-100 pb-2.5">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  Koreksi Jawaban Essay — {reviewingAttempt.participantName}
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  {reviewingAttempt.quizTitle} &bull; Batas Lulus:{' '}
+                  {reviewingAttempt.passingGrade || 80}%
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReviewingAttempt(null)}
+                className="p-1 rounded-lg bg-rose-50 text-[#c8102e]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              {(reviewingAttempt.reviewItems || [])
+                .filter((it) => it.type === 'essay')
+                .map((es) => (
+                  <div
+                    key={es.id}
+                    className="p-3 rounded-2xl bg-rose-50/50 border border-rose-200 space-y-1.5"
+                  >
+                    <p className="font-extrabold text-slate-900">
+                      Soal #{es.number}: {es.question}
+                    </p>
+                    <p className="p-2.5 rounded-xl bg-white border border-rose-100 text-slate-800 whitespace-pre-line">
+                      <strong>Jawaban Peserta:</strong> {es.selectedText}
+                    </p>
+                    <p className="text-[11px] text-slate-600">
+                      <strong>Acuan Pembahasan:</strong> {es.explanation}
+                    </p>
+                  </div>
+                ))}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 items-center">
+              <div>
+                <label className="block font-extrabold text-slate-700 mb-1">
+                  Nilai Essay (0 - 100)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  required
+                  value={essayScoreDraft}
+                  onChange={(e) => setEssayScoreDraft(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border font-bold"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block font-extrabold text-slate-700 mb-1">
+                  Catatan Koreksi Service Manager
+                </label>
+                <input
+                  type="text"
+                  placeholder="Catatan evaluasi teknis untuk peserta..."
+                  value={essayFeedbackDraft}
+                  onChange={(e) => setEssayFeedbackDraft(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setReviewingAttempt(null)}
+                className="px-4 py-2 rounded-xl bg-slate-100 font-bold"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-extrabold"
+              >
+                Finalisasi Nilai &amp; Status
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {earnedCertificate && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-white rounded-3xl p-6 shadow-2xl border-4 border-rose-200 space-y-4 text-center">
+            <div className="flex items-center justify-between">
+              <span className="px-2.5 py-0.5 rounded bg-rose-100 text-[#9e0b24] text-[10px] font-extrabold">
+                SERTIFIKAT KOMPETENSI DIRUI
+              </span>
+              <button
+                type="button"
+                onClick={() => setEarnedCertificate(null)}
+                className="p-1 rounded-lg bg-rose-50 text-[#c8102e]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-1">
+              <p className="text-xs font-bold text-slate-500">
+                No. Sertifikat: {earnedCertificate.certNo}
+              </p>
+              <h3 className="text-xl font-extrabold text-[#9e0b24]">
+                {earnedCertificate.recipientName}
+              </h3>
+              <p className="text-xs font-bold text-slate-700">
+                {earnedCertificate.recipientRole} &bull; {earnedCertificate.company} (
+                {earnedCertificate.city})
+              </p>
+              <p className="text-xs text-slate-600 pt-2">
+                Telah menyelesaikan evaluasi <strong>{earnedCertificate.quizTitle}</strong> (
+                {earnedCertificate.periodLabel}) dengan skor{' '}
+                <strong>{earnedCertificate.score}%</strong>.
+              </p>
+            </div>
+
+            <div className="pt-3 border-t border-rose-100 flex items-center justify-between text-xs">
+              <div className="text-left">
+                <p className="text-[11px] text-slate-500">Tanggal Terbit</p>
+                <p className="font-bold text-slate-800">{earnedCertificate.issuedDate}</p>
+              </div>
+              <div className="text-right">
+                <p className="text-[11px] text-slate-500">{earnedCertificate.issuerTitle}</p>
+                <p className="font-extrabold text-slate-900">{earnedCertificate.issuerName}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {previewDoc && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="w-full max-w-2xl bg-white rounded-3xl p-5 shadow-2xl border border-rose-200 space-y-3 text-xs max-h-[88vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-rose-100 pb-2.5">
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900">{previewDoc.title}</h3>
+                <p className="text-[11px] text-slate-500">{previewDoc.fileName}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewDoc(null)}
+                className="p-1 rounded-lg bg-rose-50 text-[#c8102e]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {previewDoc.infoOnly ? (
+              <div className="p-4 rounded-2xl bg-rose-50/60 border border-rose-100 text-slate-700 space-y-2">
+                <p className="font-bold">
+                  Dokumen referensi tercatat: {previewDoc.fileName || previewDoc.title}.
+                </p>
+                <p className="text-slate-500">
+                  Jika Anda memiliki file terbaru, admin dapat mengunggahnya langsung pada menu
+                  terkait.
+                </p>
+              </div>
+            ) : previewDoc.fileUrl?.startsWith('data:image/') ? (
+              <img
+                src={previewDoc.fileUrl}
+                alt={previewDoc.title}
+                className="w-full max-h-[60vh] object-contain rounded-xl border"
+              />
+            ) : (
+              <iframe
+                src={previewDoc.fileUrl}
+                title={previewDoc.title}
+                className="w-full h-[60vh] rounded-xl border"
+              />
+            )}
+          </div>
+        </div>
+      )}
+
+      {showAuthModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleAuthSubmit}
+            className="w-full max-w-sm bg-white rounded-3xl p-5 shadow-xl border border-rose-200 space-y-3 text-xs"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-slate-900">
+                {authMode === 'login' ? 'Masuk DIRUI Assistant' : 'Daftar Akun Baru'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowAuthModal(false)}
+                className="p-1 rounded-lg bg-rose-50 text-[#c8102e]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {authMsg && (
+              <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-semibold">
+                {authMsg}
+              </div>
+            )}
+
+            {authMode === 'register' && (
+              <>
+                <input
+                  type="text"
+                  required
+                  placeholder="Nama Lengkap"
+                  value={regName}
+                  onChange={(e) => setRegName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border"
+                />
+                <input
+                  type="text"
+                  placeholder="Instansi / Perusahaan"
+                  value={regCompany}
+                  onChange={(e) => setRegCompany(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border"
+                />
+                <select
+                  value={regCity}
+                  onChange={(e) => setRegCity(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border bg-white font-semibold"
+                >
+                  {INDONESIA_REGIONS.map((reg) => (
+                    <option key={reg} value={reg}>
+                      {reg}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={regRole}
+                  onChange={(e) => setRegRole(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border bg-white font-bold"
+                >
+                  <option value="Teknisi">Teknisi</option>
+                  <option value="ATLM">ATLM</option>
+                  <option value="Distributor Partner">Distributor Partner</option>
+                </select>
+              </>
+            )}
+
+            <input
+              type="email"
+              required
+              placeholder="Email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border"
+            />
+            <input
+              type="password"
+              required
+              placeholder="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border"
+            />
+
+            <button
+              type="submit"
+              className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-extrabold"
+            >
+              {authMode === 'login' ? 'Masuk' : 'Daftar'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMsg('');
+                setAuthMode((m) => (m === 'login' ? 'register' : 'login'));
+              }}
+              className="w-full text-center font-bold text-[#c8102e] hover:underline"
+            >
+              {authMode === 'login'
+                ? 'Belum punya akun? Daftar di sini'
+                : 'Sudah punya akun? Masuk'}
+            </button>
+          </form>
+        </div>
+      )}
+
+      <nav className="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-rose-200 px-2 py-1.5">
+        <div
+          className={`w-full mx-auto grid grid-cols-4 gap-1 ${
+            isDesktopMode ? 'max-w-3xl' : 'max-w-md'
+          }`}
+        >
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeNav === item.id;
@@ -6363,8 +7326,8 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveNav(item.id)}
-                className={`flex flex-col items-center justify-center py-1.5 rounded-2xl text-[11px] font-bold ${
-                  active ? 'bg-rose-100 text-[#c8102e]' : 'text-slate-500 hover:text-[#c8102e]'
+                className={`flex flex-col items-center justify-center py-1.5 rounded-2xl text-[11px] font-extrabold transition ${
+                  active ? 'bg-rose-100 text-[#c8102e]' : 'text-slate-600 hover:bg-rose-50/70'
                 }`}
               >
                 <Icon className="w-4 h-4 mb-0.5" />
@@ -6374,299 +7337,14 @@ export default function App() {
           })}
         </div>
       </nav>
-
-      {showAskModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-5 space-y-3 shadow-xl">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-slate-900">Ajukan Pertanyaan Teknis</h3>
-              <button type="button" onClick={() => setShowAskModal(false)}><X className="w-4 h-4" /></button>
-            </div>
-            <form onSubmit={handleCreateQuestion} className="space-y-2.5 text-xs">
-              <div className="grid grid-cols-2 gap-2">
-                <select value={askCategory} onChange={(e) => setAskCategory(e.target.value)} className="px-3 py-2 rounded-xl border bg-white font-bold">
-                  {TOOL_TYPES.map((tp) => <option key={tp} value={tp}>{tp}</option>)}
-                </select>
-                <input type="text" value={askInstrument} onChange={(e) => setAskInstrument(e.target.value)} placeholder="Seri Alat" className="px-3 py-2 rounded-xl border" />
-              </div>
-              <input type="text" required value={askTitle} onChange={(e) => setAskTitle(e.target.value)} placeholder="Judul pertanyaan / gejala / kode error" className="w-full px-3 py-2 rounded-xl border" />
-              <textarea rows={3} value={askBody} onChange={(e) => setAskBody(e.target.value)} placeholder="Detail kondisi alat, hasil QC/kalibrasi, atau langkah yang sudah dicoba..." className="w-full px-3 py-2 rounded-xl border" />
-
-              <div className="space-y-1.5">
-                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-[#c8102e] font-bold cursor-pointer">
-                  <Paperclip className="w-3.5 h-3.5" />
-                  <span>Lampirkan Foto / Dokumen</span>
-                  <input
-                    type="file"
-                    multiple
-                    accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"
-                    onChange={async (e) => {
-                      const files = Array.from(e.target.files || []);
-                      if (!files.length) return;
-                      const parsed = [];
-                      for (const f of files) {
-                        parsed.push(await readFileAsAttachment(f));
-                      }
-                      setAskAttachments((prev) => [...prev, ...parsed]);
-                      e.target.value = '';
-                    }}
-                    className="hidden"
-                  />
-                </label>
-
-                {askAttachments.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {askAttachments.map((att) => (
-                      <span key={att.id} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-100 text-[#9e0b24] text-[10px] font-bold">
-                        {att.name} ({att.sizeKb} KB)
-                        <button type="button" onClick={() => setAskAttachments((prev) => prev.filter((x) => x.id !== att.id))}>×</button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <button type="submit" disabled={creatingQuestion} className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-extrabold disabled:opacity-60">
-                {creatingQuestion ? 'Mengirim & Meminta Jawaban AI...' : 'Kirim Pertanyaan'}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {showToolModal && isAdmin && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-5 space-y-3 shadow-xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-slate-900">
-                {editingToolId ? 'Edit Produk Marketplace' : 'Tambah Produk Marketplace'}
-              </h3>
-              <button type="button" onClick={() => { setShowToolModal(false); setEditingToolId(null); }}>
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!toolForm.name.trim()) return;
-                const payload = {
-                  group: toolForm.group,
-                  model: toolForm.model.trim() || 'DIRUI',
-                  name: toolForm.name.trim(),
-                  subtitle: toolForm.subtitle.trim() || 'DIRUI IVD System',
-                  throughput: toolForm.throughput.trim() || 'Sesuai spesifikasi',
-                  reagentName: toolForm.reagentName.trim(),
-                  specsSummary: toolForm.specsSummary.trim(),
-                  priceNote: toolForm.priceNote.trim() || 'Hubungi Tim / Inquiry',
-                  toolPhotoUrl: toolForm.toolPhotoUrl || '',
-                  reagentPhotoUrl: toolForm.reagentPhotoUrl || '',
-                  docName: toolForm.docName || ''
-                };
-                if (editingToolId) {
-                  setTools((prev) => prev.map((item) => (item.id === editingToolId ? { ...item, ...payload } : item)));
-                  recordAdminActivity(`Mengedit produk ${payload.name}`);
-                  setDoc(doc(db, 'portal_tools', editingToolId), payload, { merge: true }).catch(() => {});
-                } else {
-                  const id = `mp-${Date.now()}`;
-                  const newItem = { id, ...payload };
-                  setTools((prev) => [newItem, ...prev]);
-                  recordAdminActivity(`Menambah produk ${payload.name}`);
-                  setDoc(doc(db, 'portal_tools', id), newItem).catch(() => {});
-                }
-                setShowToolModal(false);
-                setEditingToolId(null);
-              }}
-              className="space-y-2.5 text-xs"
-            >
-              <div className="grid grid-cols-2 gap-2">
-                <select value={toolForm.group} onChange={(e) => setToolForm({ ...toolForm, group: e.target.value })} className="px-3 py-2 rounded-xl border bg-white font-bold">
-                  {TOOL_TYPES.map((tp) => <option key={tp} value={tp}>{tp}</option>)}
-                </select>
-                <input type="text" placeholder="Model (misal: BF-6900)" value={toolForm.model} onChange={(e) => setToolForm({ ...toolForm, model: e.target.value })} className="px-3 py-2 rounded-xl border" />
-              </div>
-              <input type="text" required placeholder="Nama Alat / Reagen" value={toolForm.name} onChange={(e) => setToolForm({ ...toolForm, name: e.target.value })} className="w-full px-3 py-2 rounded-xl border" />
-              <input type="text" placeholder="Subtitle / Fungsi Utama" value={toolForm.subtitle} onChange={(e) => setToolForm({ ...toolForm, subtitle: e.target.value })} className="w-full px-3 py-2 rounded-xl border" />
-              <input type="text" placeholder="Kapasitas / Throughput" value={toolForm.throughput} onChange={(e) => setToolForm({ ...toolForm, throughput: e.target.value })} className="w-full px-3 py-2 rounded-xl border" />
-              <input type="text" placeholder="Nama Reagen / Pack Kompatibel" value={toolForm.reagentName} onChange={(e) => setToolForm({ ...toolForm, reagentName: e.target.value })} className="w-full px-3 py-2 rounded-xl border" />
-              <textarea rows={2} placeholder="Ringkasan spesifikasi..." value={toolForm.specsSummary} onChange={(e) => setToolForm({ ...toolForm, specsSummary: e.target.value })} className="w-full px-3 py-2 rounded-xl border" />
-
-              <div className="grid grid-cols-2 gap-2">
-                <label className="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/50 text-[#c8102e] font-bold cursor-pointer text-center truncate">
-                  {toolForm.toolPhotoUrl ? 'Foto Alat Terpilih' : 'Upload Foto Alat'}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={async (e) => {
-                      const f = e.target.files?.[0];
-                      if (!f) return;
-                      const img = await compressPhoto(f, 520, 0.78);
-                      setToolForm((prev) => ({ ...prev, toolPhotoUrl: img }));
-                      e.target.value = '';
-                    }}
-                    className="hidden"
-                  />
-                </label>
-
-                <label className="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/50 text-[#c8102e] font-bold cursor-pointer text-center truncate">
-                  {toolForm.reagentPhotoUrl ? 'Foto Reagen Terpilih' : 'Upload Foto Reagen'}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={async (e) => {
-                      const f = e.target.files?.[0];
-                      if (!f) return;
-                      const img = await compressPhoto(f, 520, 0.78);
-                      setToolForm((prev) => ({ ...prev, reagentPhotoUrl: img }));
-                      e.target.value = '';
-                    }}
-                    className="hidden"
-                  />
-                </label>
-              </div>
-
-              <button type="submit" className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-extrabold">
-                {editingToolId ? 'Simpan Perubahan Produk' : 'Simpan Produk'}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {showAuthModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-5 space-y-3 shadow-xl">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-slate-900">
-                {authMode === 'login' ? 'Masuk DIRUI Assistant' : 'Daftar Akun Baru'}
-              </h3>
-              <button type="button" onClick={() => setShowAuthModal(false)}><X className="w-4 h-4" /></button>
-            </div>
-            {authMsg && <p className="text-xs text-[#c8102e] font-semibold bg-rose-50 p-2.5 rounded-xl">{authMsg}</p>}
-            <form onSubmit={handleAuthSubmit} className="space-y-2.5 text-xs">
-              {authMode === 'register' && (
-                <>
-                  <input type="text" required placeholder="Nama Lengkap" value={regName} onChange={(e) => setRegName(e.target.value)} className="w-full px-3 py-2 rounded-xl border" />
-                  <input type="text" placeholder="Perusahaan / RS / Lab" value={regCompany} onChange={(e) => setRegCompany(e.target.value)} className="w-full px-3 py-2 rounded-xl border" />
-                  <select value={regCity} onChange={(e) => setRegCity(e.target.value)} className="w-full px-3 py-2 rounded-xl border bg-white font-semibold">
-                    {INDONESIA_REGIONS.map((reg) => <option key={reg} value={reg}>{reg}</option>)}
-                  </select>
-                  <select value={regRole} onChange={(e) => setRegRole(e.target.value)} className="w-full px-3 py-2 rounded-xl border bg-white font-semibold">
-                    <option value="Teknisi">Teknisi</option>
-                    <option value="ATLM">ATLM</option>
-                    <option value="Distributor Partner">Distributor Partner</option>
-                    <option value="User Other">User Other</option>
-                  </select>
-                </>
-              )}
-              <input type="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-3 py-2 rounded-xl border" />
-              <input type="password" required placeholder="Password (min. 6 karakter)" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full px-3 py-2 rounded-xl border" />
-              <button type="submit" className="w-full py-2.5 rounded-xl bg-[#c8102e] text-white font-extrabold">
-                {authMode === 'login' ? 'Masuk' : 'Daftar'}
-              </button>
-            </form>
-            <button
-              type="button"
-              onClick={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setAuthMsg(''); }}
-              className="w-full text-center text-xs font-bold text-[#c8102e]"
-            >
-              {authMode === 'login' ? 'Belum punya akun? Daftar di sini' : 'Sudah punya akun? Masuk'}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {previewDoc && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-5 space-y-3 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-rose-100 pb-2.5">
-              <div>
-                <h3 className="text-sm font-extrabold text-slate-900">{previewDoc.title}</h3>
-                <p className="text-[11px] text-slate-500">{previewDoc.fileName}</p>
-              </div>
-              <button type="button" onClick={() => setPreviewDoc(null)}><X className="w-4 h-4" /></button>
-            </div>
-            {previewDoc.fileUrl ? (
-              previewDoc.fileUrl.startsWith('data:image/') ? (
-                <img src={previewDoc.fileUrl} alt={previewDoc.title} className="max-h-[65vh] w-auto mx-auto rounded-xl object-contain" />
-              ) : (
-                <iframe src={previewDoc.fileUrl} title={previewDoc.title} className="w-full h-[60vh] rounded-xl border" />
-              )
-            ) : (
-              <div className="p-6 rounded-2xl bg-rose-50 text-center space-y-2 text-xs">
-                <p className="font-extrabold text-slate-800">Dokumen Referensi / Arsip</p>
-                <p className="text-slate-600">
-                  File contoh bawaan <strong>{previewDoc.fileName}</strong> belum menyertakan file biner lokal.
-                  {isAdmin ? ' Anda dapat mengunggah file asli pada form di halaman menu.' : ''}
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {activeVideoModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-5 space-y-3 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <div>
-                <span className="text-[10px] font-extrabold uppercase text-[#c8102e]">
-                  {activeVideoModal.type === 'installation' ? 'Video Instalasi' : 'Video Troubleshooting'} &bull; {activeVideoModal.duration}
-                </span>
-                <h3 className="text-sm font-extrabold text-slate-900">{activeVideoModal.title}</h3>
-              </div>
-              <button type="button" onClick={() => setActiveVideoModal(null)}><X className="w-4 h-4" /></button>
-            </div>
-            {activeVideoModal.videoUrl ? (
-              <video controls src={activeVideoModal.videoUrl} className="w-full rounded-2xl bg-black max-h-72" />
-            ) : (
-              <div className="p-6 rounded-2xl bg-rose-50 border border-rose-200 text-center space-y-2">
-                <Video className="w-8 h-8 text-[#c8102e] mx-auto" />
-                <p className="text-xs font-extrabold text-slate-800">{activeVideoModal.fileName}</p>
-                <p className="text-xs text-slate-600">{activeVideoModal.summary}</p>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {earnedCertificate && (
-        <div className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-xl w-full p-6 border-4 border-[#c8102e] shadow-2xl space-y-4">
-            <div className="flex items-start justify-between gap-2 border-b border-rose-100 pb-3">
-              <div>
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#c8102e]">
-                  Sertifikat Kelulusan Teknis — DIRUI Assistant
-                </span>
-                <h3 className="text-lg font-extrabold text-slate-900">Certificate of Competence</h3>
-                <p className="text-[11px] text-slate-500">No: {earnedCertificate.certNo}</p>
-              </div>
-              <button type="button" onClick={() => setEarnedCertificate(null)}><X className="w-4 h-4" /></button>
-            </div>
-            <div className="text-center py-2 space-y-1.5">
-              <p className="text-xs text-slate-500">Diberikan kepada:</p>
-              <p className="text-xl font-extrabold text-[#9e0b24]">{earnedCertificate.recipientName}</p>
-              <p className="text-xs font-bold text-slate-700">
-                {earnedCertificate.recipientRole} &bull; {earnedCertificate.company} ({earnedCertificate.city})
-              </p>
-              <p className="text-xs text-slate-600 pt-2">
-                Telah menyelesaikan evaluasi <strong>{earnedCertificate.quizTitle}</strong> ({earnedCertificate.periodLabel}) untuk instrumen <strong>{earnedCertificate.instrument}</strong> dengan nilai:
-              </p>
-              <p className="text-2xl font-black text-emerald-700">{earnedCertificate.score}%</p>
-            </div>
-            <div className="pt-3 border-t border-rose-100 flex items-end justify-between text-xs">
-              <div>
-                <p className="text-slate-500">Tanggal Terbit</p>
-                <p className="font-bold text-slate-800">{earnedCertificate.issuedDate}</p>
-              </div>
-              <div className="text-right">
-                <p className="text-slate-500">Disahkan oleh</p>
-                <p className="font-extrabold text-slate-900">{earnedCertificate.issuerName}</p>
-                <p className="text-[11px] text-slate-600">{earnedCertificate.issuerTitle}</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AppErrorBoundary>
+      <DiruiAssistantApp />
+    </AppErrorBoundary>
   );
 }
